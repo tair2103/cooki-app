@@ -1,4 +1,5 @@
-// בורר המרחבים (למעלה באפליקציה) ולוח הניהול: יצירה, הזמנות, חברים, יציאה, מחיקה.
+// src/components/SpaceBar.tsx
+// The space selector (at the top of the app) and the management panel: create, invites, members, leave, delete.
 "use client";
 
 import { useEffect, useState } from "react";

@@ -1,4 +1,5 @@
-// בורר יעד וכפתור "העתקה". היעדים: "האישי שלי" ומרחבים משותפים, חוץ מהמקום שבו נמצאים עכשיו.
+// src/components/CopyToSpace.tsx
+// A target selector and a "copy" button. Targets: "personal" and shared spaces, except where we are now.
 "use client";
 
 import { useState } from "react";
@@ -16,7 +17,7 @@ export default function CopyToSpace({ label, onCopy }: { label: string; onCopy: 
   const options: { value: string; name: string }[] = [];
   if (activeSpaceId !== null) options.push({ value: PERSONAL, name: "האישי שלי" });
   for (const s of spaces) if (s.id !== activeSpaceId) options.push({ value: s.id, name: s.name });
-  if (options.length === 0) return null; // אין לאן להעתיק
+  if (options.length === 0) return null; // nowhere to copy to
 
   async function copy() {
     if (!dest || busy) return;

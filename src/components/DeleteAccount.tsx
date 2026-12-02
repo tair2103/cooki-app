@@ -1,4 +1,5 @@
-// מחיקת חשבון עצמית: כפתור, הסבר ברור על מה נמחק ומה נשאר, ואישור בהקלדת כתובת האימייל.
+// src/components/DeleteAccount.tsx
+// Self-service account deletion: a button, a clear explanation of what is deleted and what stays, and confirmation by typing the email address.
 "use client";
 
 import { useState } from "react";

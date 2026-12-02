@@ -1,4 +1,5 @@
-// מציג עמוד משפטי (תנאי שימוש או מדיניות פרטיות) מתוך הנוסח ב-lib/legal.ts.
+// src/components/LegalPage.tsx
+// Renders a legal page (terms of use or privacy policy) from the text in lib/legal.ts.
 import { LEGAL_DRAFT, type LegalSection } from "@/lib/legal";
 import { TERMS_VERSION } from "@/lib/authLogic";
 

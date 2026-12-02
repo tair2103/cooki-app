@@ -1,4 +1,5 @@
-// מסכי ההתחברות: כניסה/הרשמה/שכחתי סיסמה, אישור תנאים, וסיסמה חדשה.
+// src/components/AuthScreens.tsx
+// Auth screens: login / sign-up / forgot password, terms consent, and new password.
 "use client";
 
 import { useState } from "react";
@@ -66,7 +67,7 @@ export function LoginScreen({
     setBusy(true);
     try {
       if (mode === "login") {
-        setRememberPreference(remember); // לפני ההתחברות: קובע אם היא תישמר אחרי סגירת הדפדפן
+        setRememberPreference(remember); // Before signing in: decides whether the login is kept after the browser is closed
         const { error: err } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
         if (err) setError(mapAuthError(err.message, err.code));
         // בהצלחה: AuthGate מקבל את ההתחברות ומחליף מסך
@@ -77,7 +78,7 @@ export function LoginScreen({
           onSignupFailed();
           setError(mapAuthError(err.message, err.code));
         } else if (!data.session) {
-          onSignupFailed(); // אין התחברות מיידית: האישור יתבקש במסך ההסכמה אחרי הכניסה הראשונה
+          onSignupFailed(); // No immediate session: consent will be requested on the consent screen after the first login
           setInfo("נשלח אימייל לאישור. אחרי הלחיצה על הקישור אפשר להיכנס.");
         }
       } else {

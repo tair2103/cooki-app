@@ -1,5 +1,6 @@
-// הוספה מהירה של כמה פריטים בבת אחת: כותבים טקסט חופשי, מקבלים תצוגה מקדימה
-// שאפשר לתקן, ורק אחרי אישור הפריטים נוספים. משמש גם את המזווה וגם את רשימת הקניות.
+// src/components/BulkAdd.tsx
+// Quick add of several items at once: type free text and get a preview
+// that can be corrected, and items are added only after confirmation. Used by both the pantry and the shopping list.
 "use client";
 
 import { useId, useState } from "react";
@@ -12,11 +13,11 @@ type Row = BulkRow & { key: number };
 
 type Props = {
   placeholder: string;
-  groupLabel: string; // "קטגוריה" או "מיקום"
+  groupLabel: string; // "category" or "location"
   groupOptions: string[];
-  groupMode: "select" | "free"; // select = בחירה מרשימה, free = הקלדה חופשית עם הצעות
-  existing: { name: string; amount: string | null; group?: string }[]; // לזיהוי פריטים שיאוחדו
-  // true (מזווה): איחוד רק אם גם המיקום זהה. false (קניות): איחוד לפי שם בלבד.
+  groupMode: "select" | "free"; // select = pick from a list, free = free typing with suggestions
+  existing: { name: string; amount: string | null; group?: string }[]; // to detect items that will be merged
+  // true (pantry): merge only if the location matches too. false (shopping): merge by name only.
   matchByGroup?: boolean;
   suggestGroups: (names: string[]) => Promise<Record<string, string>>;
   onConfirm: (rows: BulkRow[]) => Promise<boolean>;
@@ -143,7 +144,7 @@ export default function BulkAdd({
 
           {rows.map((row) => {
             const match = findMatch(existing, row.name, matchByGroup ? row.group : undefined);
-            // באותו שם אבל במיקום אחר: לא מאחדים, ורק מודיעים
+            // Same name but a different location: do not merge, only notify
             const otherPlace = matchByGroup && !match && !!row.name.trim() ? findMatch(existing, row.name) : undefined;
             return (
               <div key={row.key} style={{ marginBottom: "0.6rem" }}>
