@@ -1,5 +1,6 @@
-// עריכת מתכון לפני שמירה: שם, פרטים, מצרכים ושלבים. שדות פשוטים, בלי שמירה בפנים:
-// הרכיב רק מציג את המתכון ומדווח על כל שינוי דרך onChange.
+// src/components/RecipeEditor.tsx
+// Recipe editing before saving: name, details, ingredients and steps. Simple fields, with no saving inside:
+// The component only displays the recipe and reports every change through onChange.
 "use client";
 
 import type { Recipe } from "@/lib/types";
@@ -9,8 +10,8 @@ import type { Basic } from "@/lib/basics";
 type Props = {
   value: Recipe;
   onChange: (next: Recipe) => void;
-  pantryNames?: string[] | null; // אם נתון, מציגים ליד כל מצרך אם הוא בבית
-  basics?: Basic[]; // מוצרי הבסיס של המשתמשת (ברירת מחדל אם לא נתון)
+  pantryNames?: string[] | null; // If provided, show next to each ingredient whether it is at home
+  basics?: Basic[]; // The user's basic ingredients (the default if not provided)
 };
 
 const DISH_TYPES = ["ארוחה", "נשנוש", "קינוח"];

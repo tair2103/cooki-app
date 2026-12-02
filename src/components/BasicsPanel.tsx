@@ -1,4 +1,5 @@
-// "מניחים שיש בבית": מוצרי הבסיס שנחשבים זמינים גם אם הם לא במזווה. כל משתמשת עורכת את שלה.
+// src/components/BasicsPanel.tsx
+// "Assumed at home": the basic ingredients treated as available even if they are not in the pantry. Each user edits their own.
 "use client";
 
 import { useState } from "react";
@@ -6,7 +7,7 @@ import { addBasic, basicsText, isDefaultBasics, removeBasic, MAX_BASIC_NAME, typ
 
 type Props = {
   basics: Basic[];
-  onSave: (list: Basic[] | null) => Promise<string | null>; // null = איפוס לברירת מחדל
+  onSave: (list: Basic[] | null) => Promise<string | null>; // null = reset to the default
 };
 
 const btn = { padding: "0.3rem 0.65rem", border: "1px solid #d1d5db", borderRadius: "6px", backgroundColor: "white", cursor: "pointer", color: "#374151" } as const;

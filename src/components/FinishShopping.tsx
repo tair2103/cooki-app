@@ -1,5 +1,6 @@
-// "סיימתי קניות": מעביר את המצרכים שסומנו כנקנו אל המזווה.
-// קודם בוחרים איך לשייך למיקום, רואים תצוגה מקדימה, ורק אחרי אישור זה קורה.
+// src/components/FinishShopping.tsx
+// "Finished shopping": moves the items marked as bought into the pantry.
+// First choose how to assign locations, see a preview, and only after confirmation does it happen.
 "use client";
 
 import { useState } from "react";
@@ -11,8 +12,8 @@ import { planFinish, type FinishMode, type PantryRow } from "@/lib/finishShoppin
 export type BoughtItem = { id: string; name: string; amount: string | null };
 
 type Props = {
-  bought: BoughtItem[]; // הפריטים המסומנים ברשימת הקניות
-  onDone: (message: string) => void; // נקרא אחרי הצלחה, כדי לרענן את הרשימה
+  bought: BoughtItem[]; // the checked items in the shopping list
+  onDone: (message: string) => void; // called after success, to refresh the list
 };
 
 export default function FinishShopping({ bought, onDone }: Props) {
@@ -25,7 +26,7 @@ export default function FinishShopping({ bought, onDone }: Props) {
 
   if (bought.length === 0) return null;
 
-  // המזווה נטען רק כשפותחים, כדי שהתצוגה המקדימה תתבסס על המצב העדכני
+  // The pantry is loaded only on open, so the preview is based on the current state
   async function openPanel() {
     setError("");
     setIsLoading(true);
@@ -68,13 +69,13 @@ export default function FinishShopping({ bought, onDone }: Props) {
       );
       if (err) {
         console.error("finish shopping insert error:", err);
-        setError(dbErrorMessage(err, "pantry", "ההוספה נכשלה.") + " לא נמחק כלום מרשימת הקניות.");
+        setError(dbErrorMessage(err, "pantry", "ההוספה נכשלה") + " לא נמחק כלום מרשימת הקניות.");
         setIsSaving(false);
         return;
       }
     }
 
-    // רק אחרי שהמזווה התעדכן, מסירים את הפריטים מרשימת הקניות
+    // Only after the pantry is updated, remove the items from the shopping list
     const { error: delErr } = await supabase
       .from("shopping_items")
       .delete()

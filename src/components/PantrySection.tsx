@@ -1,4 +1,5 @@
-// אזור המזווה: הוספה (בודדת ומהירה), תצוגה לפי מיקום, עריכה ומחיקה, ואיחוד כמויות.
+// src/components/PantrySection.tsx
+// The pantry area: add (single and quick), view by location, edit and delete, and quantity merging.
 "use client";
 
 import { useEffect, useId, useState } from "react";
@@ -50,18 +51,18 @@ export default function PantrySection({ onItemsChange }: Props) {
   const [editName, setEditName] = useState("");
   const [editQty, setEditQty] = useState("");
   const [editLoc, setEditLoc] = useState("");
-  // סדר המיקומים שנשמר (נטען מהדפדפן אחרי שהעמוד עלה)
+  // The saved location order (loaded from the browser after the page mounts)
   const [savedOrder, setSavedOrder] = useState<string[]>([]);
-  // מיקומי ברירת מחדל שנמחקו, ופתיחת חלונית הניהול
+  // Deleted default locations, and opening of the management panel
   const [hidden, setHidden] = useState<string[]>([]);
   const [showManage, setShowManage] = useState(false);
-  // מיקומים שמצומצמים (רק הכותרת נראית). נטען מהדפדפן אחרי שהעמוד עלה.
+  // Collapsed locations (only the header is visible). Loaded from the browser after the page mounts.
   const [collapsed, setCollapsed] = useState<string[]>([]);
-  // שינוי שם של מיקום: איזה מיקום עורכים עכשיו, והשם החדש
+  // Renaming a location: which location is being edited now, and the new name
   const [renamingLoc, setRenamingLoc] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
 
-  // העדפות התצוגה נטענות מהחשבון, ולכן מחכים עד שהן מוכנות
+  // Display preferences are loaded from the account, so we wait until they are ready
   const uiReady = useUiReady();
   useEffect(() => {
     fetchItems();
@@ -86,11 +87,11 @@ export default function PantrySection({ onItemsChange }: Props) {
     onItemsChange(list);
   }
 
-  // פריטי המזווה בצורה שהלוגיקה מכירה. group = המיקום, ומאחדים רק כששם ומיקום זהים.
+  // Pantry items in the shape the logic expects. group = the location, and items merge only when both name and location match.
   const existingRows = () =>
     items.map((i) => ({ id: i.id, name: i.item_name, amount: i.quantity, group: i.location?.trim() ?? "" }));
 
-  // שמירה משותפת להוספה בודדת ומהירה: פריט קיים באותו מיקום מתעדכן באיחוד כמויות, אחרת נוסף
+  // Shared save for single and quick add: an existing item in the same location is updated by merging quantities, otherwise it is added
   async function saveRows(rows: BulkRow[]): Promise<boolean> {
     const plan = planMerge(existingRows(), rows, { matchGroup: true });
 
@@ -132,7 +133,7 @@ export default function PantrySection({ onItemsChange }: Props) {
       setErrorMsg(takeDbMessage("ההוספה נכשלה. בדקי את ה-Console."));
       return;
     }
-    // אם הפריט נוסף למיקום מצומצם, פותחים אותו כדי שיראו שהפריט נכנס
+    // If the item was added to a collapsed location, expand it so the user can see it was added
     const target = location.trim() || NO_LOCATION;
     if (collapsed.includes(target)) {
       const next = collapsed.filter((l) => l !== target);
@@ -164,7 +165,7 @@ export default function PantrySection({ onItemsChange }: Props) {
   async function saveEdit() {
     if (!editingId || !editName.trim()) return;
 
-    // אם אחרי העריכה יש כבר פריט באותו שם ובאותו מיקום: מאחדים אליו ומוחקים את הפריט הערוך
+    // If after editing there is already an item with the same name and location: merge into it and delete the edited item
     const target = findMatch(
       existingRows().filter((r) => r.id !== editingId),
       editName.trim(),
@@ -213,9 +214,9 @@ export default function PantrySection({ onItemsChange }: Props) {
     fetchItems();
   }
 
-  // מיקומים להצעה ולתצוגה: ברירות המחדל + מה שהמשתמשת כבר הקלידה
+  // Locations for suggestions and display: the defaults plus whatever the user already typed
   const usedLocations = items.map((i) => i.location?.trim()).filter((l): l is string => !!l);
-  // הסדר להצגה (בלי "ללא מיקום"). משמש גם להצעות בהקלדת מיקום.
+  // The display order (without "no location"). Also used for suggestions when typing a location.
   const displayOrder = applyLocationOrder(savedOrder, usedLocations, hidden);
   const locationOptions = displayOrder;
 
@@ -228,11 +229,11 @@ export default function PantrySection({ onItemsChange }: Props) {
     }))
     .filter((g) => g.list.length > 0);
 
-  // מיקומים שמוצגים כרגע, בלי "ללא מיקום" שאינו ניתן להזזה
+  // Locations currently shown, without "no location", which cannot be moved
   const visibleLocations = groups.map((g) => g.loc).filter((l) => l !== NO_LOCATION);
 
-  // מחיקת מיקום: הפריטים שבו עוברים ל"ללא מיקום" (לא נמחקים).
-  // מיקום ברירת מחדל גם מוסתר מההצעות, ואפשר להחזיר אותו.
+  // Deleting a location: its items move to "no location" (they are not deleted).
+  // A default location is also hidden from the suggestions, and can be restored.
   async function deleteLocation(loc: string) {
     const count = items.filter((i) => i.location?.trim() === loc).length;
     const message =
@@ -269,7 +270,7 @@ export default function PantrySection({ onItemsChange }: Props) {
     saveCollapsedLocations(next);
   }
 
-  // צמצום/פתיחה של כל המיקומים שמוצגים כרגע
+  // Collapse / expand all the locations currently shown
   const allCollapsed = groups.length > 0 && groups.every((g) => collapsed.includes(g.loc));
   function toggleAll() {
     const next = allCollapsed ? [] : groups.map((g) => g.loc);
@@ -277,8 +278,8 @@ export default function PantrySection({ onItemsChange }: Props) {
     saveCollapsedLocations(next);
   }
 
-  // שינוי שם מיקום: כל הפריטים שבו עוברים לשם החדש. אם השם החדש כבר קיים,
-  // הפריטים עוברים אליו, ופריט באותו שם שכבר שם מתאחד אליו (כלל האיחוד של המזווה).
+  // Renaming a location: all its items move to the new name. If the new name already exists,
+  // the items move into it, and an item with the same name already there is merged into it (the pantry merge rule).
   async function renameLocation(from: string) {
     const to = renameValue.trim();
     const problem = validateRename(from, to);
@@ -316,14 +317,14 @@ export default function PantrySection({ onItemsChange }: Props) {
       }
     }
 
-    // ההגדרות השמורות בדפדפן עוברות לשם החדש (סדר, צמצום, מיקומי ברירת מחדל שהוסתרו)
+    // The saved settings move to the new name (order, collapsed state, hidden default locations)
     const nextOrder = renameInList(savedOrder, from, to);
     setSavedOrder(nextOrder);
     saveLocationOrder(nextOrder);
     const nextCollapsed = renameInList(collapsed, from, to);
     setCollapsed(nextCollapsed);
     saveCollapsedLocations(nextCollapsed);
-    // אם שינו שם של מיקום ברירת מחדל, הישן מוסתר כדי שלא יחזור כהצעה ריקה. ואם נתנו שם של ברירת מחדל מוסתרת, היא חוזרת.
+    // If a default location was renamed, the old one is hidden so it does not come back as an empty suggestion. And if a hidden default name is used, it comes back.
     let nextHidden = hidden.filter((h) => h !== to);
     if (DEFAULT_LOCATIONS.includes(from) && !nextHidden.includes(from)) nextHidden = [...nextHidden, from];
     setHidden(nextHidden);

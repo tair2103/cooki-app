@@ -1,5 +1,6 @@
-// עוטף את כל האפליקציה: בלי התחברות רואים רק את מסך הכניסה/הרשמה.
-// שימי לב: זו שכבת חוויית משתמש. ההגנה האמיתית על הנתונים היא מדיניות RLS לפי משתמשת (שלב 3).
+// src/components/AuthGate.tsx
+// Wraps the whole app: without signing in only the login/sign-up screen is shown.
+// Note: this is a UX layer. The real data protection is the per-user RLS policies (step 3).
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -24,15 +25,15 @@ type ConsentState = "unknown" | "yes" | "no" | "error";
 
 export default function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [user, setUser] = useState<SessionUser | null | undefined>(undefined); // undefined = טוען
+  const [user, setUser] = useState<SessionUser | null | undefined>(undefined); // undefined = loading
   const [recovery, setRecovery] = useState(false);
   const [urlError, setUrlError] = useState("");
   const [consent, setConsent] = useState<ConsentState>("unknown");
   const [consentBusy, setConsentBusy] = useState(false);
   const [consentError, setConsentError] = useState("");
-  const signupAcceptance = useRef<SignupAcceptance | null>(null); // בזיכרון בלבד
+  const signupAcceptance = useRef<SignupAcceptance | null>(null); // in memory only
 
-  // שגיאה שחזרה בכתובת (למשל הרשמה עם Google של כתובת שלא ברשימה), ואז ניקוי הכתובת
+  // An error returned in the URL (for example a Google sign-up with an address that is not on the list), then the URL is cleaned
   useEffect(() => {
     const message = parseAuthErrorFromUrl(window.location.hash, window.location.search);
     if (message) {
@@ -67,7 +68,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
       setConsent("yes");
       return;
     }
-    // סומנה הסכמה בטופס ההרשמה לאחרונה: שומרים אותה עכשיו
+    // Consent was given in the sign-up form: save it now
     if (acceptedAtSignup(signupAcceptance.current, userEmail, Date.now())) {
       const { error: insertError } = await supabase.from("user_consents").insert({ terms_version: TERMS_VERSION });
       if (!insertError || insertError.code === "23505") {
@@ -103,13 +104,13 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
   }
 
   async function signOut() {
-    await flushUi(); // שומר העדפות שעדיין ממתינות, כל עוד יש התחברות
+    await flushUi(); // Saves preferences that are still pending, while the user is still signed in
     await supabase.auth.signOut();
-    resetUiStore(); // משתמשת אחרת באותו דפדפן לא תראה את ההעדפות
+    resetUiStore(); // so another user in the same browser does not see the preferences
     setRecovery(false);
   }
 
-  // אחרי מחיקת חשבון: מנקים את כל מה ששמור בדפדפן ויוצאים (ההתחברות כבר לא תקפה)
+  // After account deletion: clear everything stored in the browser and sign out (the session is no longer valid)
   async function afterAccountDeleted() {
     try {
       Object.keys(localStorage)
@@ -123,7 +124,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
     setRecovery(false);
   }
 
-  // התנאים והמדיניות פתוחים לכולן, גם לפני הרשמה
+  // The terms and privacy pages are open to everyone, even before sign-up
   if (isPublicPath(pathname)) return <>{children}</>;
 
   if (user === undefined) return <p style={{ textAlign: "center", marginTop: "3rem" }}>טוען...</p>;
@@ -167,7 +168,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
   );
 }
 
-// המסכים מוצגים רק אחרי שידוע איזה מרחב פעיל, ונטענים מחדש בכל החלפת מרחב (לכן ה-key)
+// Screens render only once the active space is known, and reload on every space switch (hence the key)
 function ScopedContent({ children }: { children: React.ReactNode }) {
   const { ready, activeSpaceId } = useSpaces();
   if (!ready) return <p style={{ textAlign: "center", marginTop: "3rem" }}>טוען...</p>;
