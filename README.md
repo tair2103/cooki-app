@@ -47,7 +47,7 @@ File naming: components use PascalCase because each one is a React component use
    npm install
    ```
 
-2. Create a Supabase project. In the SQL Editor, run the numbered SQL files in order (`01` and up, through `20_drop_user_fks.sql`). Add the emails that may register to the `allowed_emails` table.
+2. Create a Supabase project and set up the database schema (tables, Row Level Security policies, quota and shared-spaces functions). The SQL migration scripts are kept in my Supabase project and are not included in this repository. Add the emails that may register to the `allowed_emails` table.
 
 3. Copy `.env.example` to `.env.local` and fill in the values (names only are listed in the example file):
 
