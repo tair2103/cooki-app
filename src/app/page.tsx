@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { dbErrorMessage, takeDbMessage } from "@/lib/dbErrors";
 import { inScope, withSpace } from "@/lib/spaceScope";
 import Link from "next/link";
+import Image from "next/image";
 import { addMissingToShopping } from "@/lib/shopping";
 import { loadHomeState, saveHomeState } from "@/lib/homeMemory";
 import PantrySection, { type PantryItem } from "@/components/PantrySection";
@@ -162,8 +163,8 @@ export default function Home() {
         cuisine: recipe.cuisine,
         difficulty: recipe.difficulty,
         prep_minutes: recipe.prep_minutes,
-        ingredients: recipe.ingredients, // נשמר כ-jsonb
-        steps: recipe.steps,             // נשמר כ-jsonb
+        ingredients: recipe.ingredients, // stored as jsonb
+        steps: recipe.steps,             // stored as jsonb
       }),
     ]);
 
@@ -195,7 +196,10 @@ export default function Home() {
 
   return (
     <main style={{ padding: "2rem", direction: "rtl", fontFamily: "sans-serif", maxWidth: "700px", margin: "0 auto" }}>
-      <h1>המזווה של cooki</h1>
+      <h1 style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+        <Image src="/cookie.png" alt="" width={40} height={40} unoptimized />
+        המזווה של cooki
+      </h1>
 
       <Link href="/recipes" style={{ color: "#3b82f6", display: "inline-block", marginBottom: "1.5rem" }}>
         📖 ספר המתכונים שלי
@@ -215,7 +219,7 @@ export default function Home() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "0.75rem" }}>
           <FilterSelect label="סוג מנה" value={filters.dishType} options={DISH_TYPES} onChange={(v) => updateFilter("dishType", v)} />
 
-          {/* זמן ביום מופיע רק כשבוחרים ארוחה */}
+          {/* The meal-time filter appears only when "meal" is selected */}
           {filters.dishType === "ארוחה" && (
             <FilterSelect label="זמן ביום" value={filters.mealTime} options={MEAL_TIMES} onChange={(v) => updateFilter("mealTime", v)} />
           )}

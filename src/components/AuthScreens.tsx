@@ -3,6 +3,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { setRememberPreference } from "@/lib/authStorage";
 import { supabase } from "@/lib/supabase";
 import {
@@ -70,7 +71,7 @@ export function LoginScreen({
         setRememberPreference(remember); // Before signing in: decides whether the login is kept after the browser is closed
         const { error: err } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
         if (err) setError(mapAuthError(err.message, err.code));
-        // בהצלחה: AuthGate מקבל את ההתחברות ומחליף מסך
+        // On success: AuthGate picks up the sign-in and switches the screen
       } else if (mode === "signup") {
         onSignupAttempt(cleanEmail);
         const { data, error: err } = await supabase.auth.signUp({ email: cleanEmail, password, options: { emailRedirectTo: window.location.origin } });
@@ -114,7 +115,8 @@ export function LoginScreen({
 
   return (
     <main style={card}>
-      <h1 style={{ marginTop: 0, fontSize: "1.4rem" }}>cooki 🍳</h1>
+      <h1 style={{ margin: "0 0 0.5rem", textAlign: "center" }}>
+        <Image src="/logo.png" alt="Cooki" width={170} height={180} priority unoptimized style={{ display: "block", margin: "0 auto", maxWidth: "100%", height: "auto" }} />      </h1>
       <h2 style={{ fontSize: "1.1rem" }}>{title}</h2>
 
       <form onSubmit={submit} noValidate>
