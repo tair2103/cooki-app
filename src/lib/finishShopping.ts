@@ -1,13 +1,14 @@
-// "סיימתי קניות": מה קורה למצרכים שסומנו כנקנו כשמעבירים אותם למזווה.
-// לוגיקה טהורה (בלי DB), כדי שאפשר יהיה להציג תצוגה מקדימה ולבדוק אותה.
+// src/lib/finishShopping.ts
+// "Finished shopping": what happens to the items marked as bought when they move to the pantry.
+// Pure logic (no DB), so a preview can be shown and it is easy to test.
 import { findMatch, planMerge } from "@/lib/mergeItems";
 import { sameName } from "@/lib/pantryCheck";
 
 export type PantryRow = { id: string; name: string; amount: string | null; location: string | null };
 export type BoughtItem = { id: string; name: string; amount: string | null };
 
-// merge = לאחד עם פריט קיים במזווה (במקום שבו הוא נמצא), אם יש בדיוק אחד כזה
-// none  = להוסיף הכל "ללא מיקום", והמשתמשת תבחר מקום אחר כך
+// merge = merge into an existing pantry item (where it is stored) if there is exactly one match
+// none = add everything with "no location" and let the user choose a place later
 export type FinishMode = "merge" | "none";
 
 export type PreviewRow = {
@@ -34,7 +35,7 @@ export function planFinish(bought: BoughtItem[], pantry: PantryRow[], mode: Fini
     if (!name) continue;
     const amount = (b.amount ?? "").trim();
 
-    // באיזה מיקום הפריט ייכנס
+    // which location the item goes into
     let group = "";
     let extraNote = "";
     if (mode === "merge") {

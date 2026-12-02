@@ -1,14 +1,15 @@
-// ייבוא מתכון מקישור או מטקסט. כאן הלוגיקה הטהורה (בלי רשת ובלי AI), כדי שאפשר יהיה לבדוק אותה:
-//  1. אימות כתובת, כדי שהשרת לא ייפתח להפנות אותו לכתובות פנימיות (SSRF)
-//  2. חילוץ מתכון מובנה מהדף (JSON-LD), ואם אין: טקסט נקי של הדף
-//  3. ניקוי תשובת ה-AI, כי התוכן בדף הוא מידע לא אמין
+// src/lib/recipeImport.ts
+// Recipe import from a link or text. The pure logic lives here (no network, no AI), so it is easy to test:
+//  1. URL validation, so the server cannot be pointed at internal addresses (SSRF)
+//  2. Extracting a structured recipe from the page (JSON-LD), or clean page text when there is none
+//  3. Cleaning the AI response, because the page content is untrusted
 import type { Recipe } from "@/lib/types";
 
-// ---------------- 1. אימות כתובת ----------------
+// ---------------- 1. URL validation ----------------
 
 export type UrlCheck = { ok: true; url: URL } | { ok: false; error: string };
 
-// כתובת IPv4 פרטית או שמורה (לא אמורה להיות יעד של ייבוא)
+// A private or reserved IPv4 address (must never be an import target)
 export function isPrivateIPv4(ip: string): boolean {
   const m = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (!m) return false;
@@ -18,18 +19,18 @@ export function isPrivateIPv4(ip: string): boolean {
     a === 10 ||
     a === 127 ||
     (a === 100 && b >= 64 && b <= 127) || // CGNAT
-    (a === 169 && b === 254) || // כולל כתובות מטא-דאטה של ענן
+    (a === 169 && b === 254) || // includes cloud metadata addresses
     (a === 172 && b >= 16 && b <= 31) ||
     (a === 192 && b === 168) ||
-    a >= 224 // multicast ושמורות
+    a >= 224 // multicast and reserved ranges
   );
 }
 
-// כתובת כלשהי (v4/v6) שהשרת לא צריך לפנות אליה. משמש גם אחרי תרגום שם הדומיין ל-IP.
+// Any address (v4/v6) the server should not connect to. Also used after resolving the domain name to an IP.
 export function isBlockedAddress(addr: string): boolean {
   const a = addr.toLowerCase().replace(/^\[|\]$/g, "");
   if (a.includes(":")) {
-    // IPv6: ::1, ::, fc00::/7, fe80::/10, ומפוי של IPv4 (::ffff:1.2.3.4)
+    // IPv6: ::1, ::, fc00::/7, fe80::/10, and IPv4-mapped addresses (::ffff:1.2.3.4)
     if (a === "::1" || a === "::") return true;
     if (/^f[cd]/.test(a) || /^fe[89ab]/.test(a)) return true;
     const mapped = a.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
@@ -61,7 +62,7 @@ export function validateImportUrl(raw: string): UrlCheck {
   if (!host || host === "localhost" || BLOCKED_SUFFIXES.some((s) => host.endsWith(s))) {
     return { ok: false, error: "אי אפשר לייבא מכתובת פנימית." };
   }
-  // כתובת IP ישירה (v4 או v6) לא מתאימה לאתר מתכונים
+  // A direct IP address (v4 or v6) does not fit a recipe site
   if (/^\d+\.\d+\.\d+\.\d+$/.test(host) || host.startsWith("[") || host.includes(":")) {
     return { ok: false, error: "צריך כתובת של אתר, לא כתובת IP." };
   }
@@ -71,7 +72,7 @@ export function validateImportUrl(raw: string): UrlCheck {
   return { ok: true, url };
 }
 
-// ---------------- 2. חילוץ מהדף ----------------
+// ---------------- 2. Extracting from the page ----------------
 
 export type StructuredRecipe = {
   name: string;
@@ -114,7 +115,7 @@ const asText = (v: unknown): string => {
   return "";
 };
 
-// שלבי הכנה יכולים להיות טקסט, רשימה, אובייקטים של HowToStep, או סעיפים מקוננים (HowToSection)
+// Steps can be text, a list, HowToStep objects, or nested sections (HowToSection)
 function flattenSteps(v: unknown, out: string[] = [], depth = 0): string[] {
   if (depth > 4 || v == null) return out;
   if (typeof v === "string") {
@@ -149,7 +150,7 @@ const isRecipeNode = (n: any) => {
   return t === "Recipe" || (Array.isArray(t) && t.includes("Recipe"));
 };
 
-// רוב אתרי המתכונים מוסיפים לדף תיאור מובנה של המתכון (JSON-LD). זה הכי אמין, כי אין מה לנחש.
+// Most recipe sites embed a structured description of the recipe (JSON-LD). It is the most reliable source because nothing has to be guessed.
 export function extractStructuredRecipe(html: string): StructuredRecipe | null {
   const re = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
   let match: RegExpExecArray | null;
@@ -184,7 +185,7 @@ export function extractStructuredRecipe(html: string): StructuredRecipe | null {
   return null;
 }
 
-// טקסט נקי מהדף כשאין תיאור מובנה
+// Clean page text when there is no structured description
 export function htmlToText(html: string, maxChars = 12000): string {
   const text = html
     .replace(/<!--[\s\S]*?-->/g, " ")
@@ -203,7 +204,7 @@ export function pageTitle(html: string): string {
   return m ? stripTags(m[1]).slice(0, 150) : "";
 }
 
-// ---------------- 3. ניקוי תשובת ה-AI ----------------
+// ---------------- 3. Cleaning the AI response ----------------
 
 export type ImportedRecipe = Recipe;
 
@@ -214,8 +215,8 @@ const DIFFICULTIES = ["קל", "בינוני", "מורכב"];
 const clean = (v: unknown, max: number) =>
   (typeof v === "string" ? v : v == null ? "" : String(v)).replace(/\s+/g, " ").trim().slice(0, max);
 
-// תוכן הדף הוא מידע שלא סומכים עליו, ותשובת המודל יכולה להיות שגויה או מוזרה.
-// לכן לא מעבירים אותה הלאה כמו שהיא: מגבילים אורכים וכמויות, ובודקים שהערכים מהרשימה המותרת.
+// Page content is untrusted, and the model's answer can be wrong or strange.
+// So it is not passed on as is: lengths and counts are limited, and values are checked against the allowed lists.
 export function normalizeImported(raw: any): ImportedRecipe | null {
   if (!raw || typeof raw !== "object") return null;
 
@@ -237,7 +238,7 @@ export function normalizeImported(raw: any): ImportedRecipe | null {
   return {
     title,
     dish_type,
-    // זמן ביום רק לארוחה
+    // meal time only for a meal
     meal_time: dish_type === "ארוחה" && MEAL_TIMES.includes(raw.meal_time) ? raw.meal_time : "",
     cuisine: clean(raw.cuisine, 40),
     difficulty: DIFFICULTIES.includes(raw.difficulty) ? raw.difficulty : "בינוני",
@@ -247,17 +248,17 @@ export function normalizeImported(raw: any): ImportedRecipe | null {
   };
 }
 
-// ---------------- 4. סרטונים ----------------
+// ---------------- 4. Videos ----------------
 
-// קובץ סרטון שמועלה. המגבלה כאן כדי לא לטעון לשרת קבצים ענקיים (וגם הדפדפן בודק אותה לפני ההעלאה).
+// An uploaded video file. The limit keeps huge files off the server (the browser also checks it before uploading).
 export const MAX_VIDEO_BYTES = 60 * 1024 * 1024;
 export const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm", "video/mpeg", "video/3gpp", "video/x-msvideo"];
 
 const YT_HOSTS = ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"];
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 
-// קישור ליוטיוב -> קישור נקי וקבוע (watch?v=ID), או null אם זה לא קישור לסרטון.
-// מנקה פרמטרים של מעקב ורשימות הפעלה, ומוודא שהמארח הוא באמת יוטיוב.
+// YouTube link -> a clean, canonical link (watch?v=ID), or null if it is not a video link.
+// Strips tracking parameters and playlists, and verifies that the host really is YouTube.
 export function parseYoutubeUrl(raw: string): URL | null {
   let url: URL;
   try {
@@ -281,7 +282,7 @@ export function parseYoutubeUrl(raw: string): URL | null {
   return YT_ID.test(id) ? new URL(`https://www.youtube.com/watch?v=${id}`) : null;
 }
 
-// ההבדלים שה-AI מצא בין הסרטון לתיאור. מוצגים בתצוגה המקדימה, לא נשמרים.
+// Differences the AI found between the video and the description. Shown in the preview, not saved.
 export function normalizeNotes(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   return raw

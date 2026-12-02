@@ -1,12 +1,13 @@
-// לוגיקה טהורה של ההתחברות: בדיקת טופס, תרגום שגיאות לעברית, וזיכרון זמני של הסכמה.
-// בלי Supabase ובלי React, כדי שאפשר יהיה לבדוק אותה בנפרד.
+// src/lib/authLogic.ts
+// Pure auth logic: form validation, translating errors to Hebrew, and short-lived memory of the consent.
+// No Supabase and no React, so it can be tested on its own.
 
-// בכל שינוי מהותי בתנאים או במדיניות: מעדכנים את הערך, וכל המשתמשות יתבקשו לאשר מחדש.
+// After any material change to the terms or policy: update this value and every user will be asked to accept again.
 export const TERMS_VERSION = "2026-11-26";
 export const MIN_PASSWORD = 8;
-// התחברות עם Google. להפעיל (true) רק אחרי שהגדרת את Google ב-Supabase (Authentication ← Providers).
+// Google sign-in. Enable (true) only after configuring Google in Supabase (Authentication -> Providers).
 export const GOOGLE_LOGIN_ENABLED = false;
-export const MAX_PASSWORD = 72; // מגבלת bcrypt
+export const MAX_PASSWORD = 72; // bcrypt limit
 const MAX_EMAIL = 254;
 
 export type AuthMode = "login" | "signup" | "forgot";
@@ -40,7 +41,7 @@ export function validateNewPassword(password: string, confirm: string): string |
   return null;
 }
 
-// מתרגם הודעת שגיאה של Supabase להודעה בעברית. לא מציג טקסט גולמי למשתמשת.
+// Translates a Supabase error into a Hebrew message. Never shows raw error text to the user.
 export function mapAuthError(message: string | null | undefined, code?: string | null): string {
   const text = `${code ?? ""} ${message ?? ""}`.toLowerCase();
   if (/signup_not_allowed|database error saving new user|database error/.test(text)) {
@@ -60,7 +61,7 @@ export function mapAuthError(message: string | null | undefined, code?: string |
   return "משהו השתבש. אפשר לנסות שוב.";
 }
 
-// אחרי חזרה מ-Google (או מקישור באימייל) שגיאה מגיעה בכתובת, ב-# או ב-?.
+// After returning from Google (or an email link) an error arrives in the URL, in the # or the ?.
 export function parseAuthErrorFromUrl(hash: string, search: string): string | null {
   for (const part of [hash, search]) {
     const params = new URLSearchParams(part.replace(/^[#?]/, ""));
@@ -73,9 +74,9 @@ export function parseAuthErrorFromUrl(hash: string, search: string): string | nu
   return null;
 }
 
-// ---- הסכמה שסומנה בטופס ההרשמה ----
-// נשמרת רק בזיכרון של העמוד (לא ב-localStorage), ורק לכתובת האימייל שנרשמה ולזמן קצר.
-// כך אישור של מישהי לא יכול "לדלוף" לחשבון אחר, ולא נוצר אישור בלי שהרשמה באמת הצליחה.
+// ---- Consent given in the sign-up form ----
+// Kept only in page memory (not localStorage), only for the email that signed up, and only briefly.
+// This way one person's consent cannot leak to another account, and no consent is recorded unless sign-up actually succeeded.
 export const SIGNUP_ACCEPTANCE_TTL_MS = 2 * 60 * 1000;
 export type SignupAcceptance = { email: string; t: number };
 
@@ -93,7 +94,7 @@ export function acceptedAtSignup(
   );
 }
 
-// עמודים שפתוחים גם בלי התחברות (כדי שאפשר לקרוא את התנאים לפני ההרשמה)
+// Pages that are open without signing in (so the terms can be read before registering)
 export function isPublicPath(pathname: string | null): boolean {
   return pathname === "/terms" || pathname === "/privacy";
 }

@@ -1,16 +1,17 @@
-// מפרק טקסט חופשי לרשימת פריטים עם כמות, לפי כללים (בלי AI):
-//   "2 חלב, קרטון ביצים"  ←  חלב (2), ביצים (קרטון)
-// הפענוח לא מושלם, ולכן תמיד מציגים תצוגה מקדימה לתיקון לפני ההוספה.
+// src/lib/parseItems.ts
+// Parses free text into a list of items with quantities, using rules (no AI):
+//   Example: "2 חלב, קרטון ביצים" -> חלב (2), ביצים (קרטון)
+// Parsing is imperfect, so a preview for correction is always shown before adding.
 import { numberOf, unitOf } from "@/lib/quantity";
 
 export type ParsedItem = { name: string; amount: string };
 
-// מילים שמתחילות ב"ו" אבל ה"ו" היא חלק מהמילה, לא "ו" החיבור
+// Words that start with "ו" where the "ו" belongs to the word and is not the conjunction "and"
 const VAV_WORDS = ["וניל", "ויסקי", "ופלים", "ורד", "ורמוט", "ודקה", "ווטסון"];
 const isConjunctionWord = (w: string) => /^ו[א-ת]{2,}$/.test(w) && !VAV_WORDS.includes(w);
 
-// מפצל לפריטים: פסיק, נקודה-פסיק, שורה חדשה, "ו" כמילה נפרדת ("חלב ו ביצים"),
-// או "ו" צמודה ("חלב וביצים").
+// Splits into items on: comma, semicolon, newline, a standalone "ו" ("חלב ו ביצים"),
+// or an attached "ו" ("חלב וביצים").
 function splitItems(text: string): string[] {
   const result: string[] = [];
 
@@ -31,8 +32,8 @@ function splitItems(text: string): string[] {
   return result.filter((s) => s.trim().length > 0);
 }
 
-// מוציא כמות מהפריט: בהתחלה ("2 חלב", "קרטון ביצים", "חצי קילו עגבניות")
-// או בסוף ("חלב 2", "קמח 2 קילו")
+// Extracts the quantity from an item: at the start ("2 חלב", "קרטון ביצים", "חצי קילו עגבניות")
+// or at the end ("חלב 2", "קמח 2 קילו")
 function extract(text: string): ParsedItem {
   const tokens = text.split(/\s+/);
   let amount: string[] = [];
@@ -50,10 +51,10 @@ function extract(text: string): ParsedItem {
     rest = tokens.slice(1);
   }
 
-  // "קרטון של ביצים"
+  // e.g. "קרטון של ביצים" (a carton of eggs)
   if (amount.length > 0 && rest[0] === "של") rest = rest.slice(1);
 
-  // כמות בסוף, רק אם לא מצאנו בהתחלה
+  // quantity at the end, only if none was found at the start
   if (amount.length === 0 && rest.length >= 2) {
     const last = rest[rest.length - 1];
     const beforeLast = rest[rest.length - 2];
@@ -66,7 +67,7 @@ function extract(text: string): ParsedItem {
     }
   }
 
-  // לא נשאר שם: נשמור את כל הטקסט כשם, והמשתמשת תתקן בתצוגה המקדימה
+  // no name left: keep the whole text as the name and let the user fix it in the preview
   if (rest.length === 0) return { name: text, amount: "" };
   return { name: rest.join(" "), amount: amount.join(" ") };
 }

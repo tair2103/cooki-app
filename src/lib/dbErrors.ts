@@ -1,5 +1,5 @@
 // src/lib/dbErrors.ts
-// הודעות בעברית כשהשמירה נדחית בגלל מגבלות הכמות או האורך שב-DB (15_input_limits.sql, 18_spaces.sql).
+// Hebrew messages for saves rejected by the DB count or length limits (15_input_limits.sql, 18_spaces.sql).
 
 export type LimitKind = "pantry" | "recipes" | "shopping" | "folders";
 
@@ -12,7 +12,7 @@ const LIMIT_TEXT: Record<LimitKind, string> = {
 
 type DbErr = { message?: string; code?: string } | null | undefined;
 
-// מחזיר הודעה מותאמת אם זו מגבלת כמות או אורך, ואחרת את הודעת ברירת המחדל
+// Returns a tailored message for a count or length limit, otherwise the fallback message
 export function dbErrorMessage(error: DbErr, kind: LimitKind, fallback: string): string {
   if (!error) return fallback;
   if ((error.message ?? "").includes("row_limit_exceeded")) return LIMIT_TEXT[kind];
@@ -20,7 +20,7 @@ export function dbErrorMessage(error: DbErr, kind: LimitKind, fallback: string):
   return fallback;
 }
 
-// עבור פונקציות שמחזירות רק true/false: שומרים את ההודעה, והמסך שמציג את הכשלון לוקח אותה
+// For functions that only return true/false: the message is stored and the screen showing the failure picks it up
 let lastMessage: string | null = null;
 
 export function noteDbError(error: DbErr, kind: LimitKind): void {

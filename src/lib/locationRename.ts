@@ -1,7 +1,8 @@
-// שינוי שם של מיקום במזווה, בלי לאבד פריטים. לוגיקה טהורה (בלי DB).
+// src/lib/locationRename.ts
+// Renames a pantry location without losing items. Pure logic (no DB).
 //
-// אם השם החדש כבר קיים כמיקום, הפריטים עוברים אליו. ולפי כלל האיחוד של המזווה
-// (אותו שם ואותו מיקום = פריט אחד), פריט שכבר יש באותו שם במיקום היעד מתאחד אליו.
+// If the new name already exists as a location, the items move into it. By the pantry merge rule
+// (same name and same location = one item), an item with the same name already in the target location is merged into it.
 import { NO_LOCATION } from "@/lib/locations";
 import { mergeQuantities } from "@/lib/quantity";
 import { sameName } from "@/lib/pantryCheck";
@@ -9,14 +10,14 @@ import { sameName } from "@/lib/pantryCheck";
 export type RenameItem = { id: string; name: string; amount: string | null; location: string | null };
 
 export type RenamePlan = {
-  moveIds: string[]; // פריטים שפשוט מקבלים את שם המיקום החדש
-  merges: { keepId: string; amount: string; deleteIds: string[] }[]; // פריטים שמתאחדים עם פריט קיים ביעד
-  mergedCount: number; // כמה פריטים אוחדו (ונמחקו כשורות נפרדות)
+  moveIds: string[]; // items that simply get the new location name
+  merges: { keepId: string; amount: string; deleteIds: string[] }[]; // items that merge into an existing item at the target
+  mergedCount: number; // how many items were merged (and deleted as separate rows)
 };
 
 export const MAX_LOCATION_LENGTH = 40;
 
-// מחזיר הודעת שגיאה, או null אם אפשר להמשיך
+// Returns an error message, or null if it is fine to continue
 export function validateRename(from: string, to: string): string | null {
   const name = to.trim();
   if (!name) return "צריך להקליד שם למיקום.";
@@ -30,7 +31,7 @@ export function planRename(items: RenameItem[], from: string, to: string): Renam
   const src = from.trim();
   const dst = to.trim();
 
-  // פריטי היעד שכבר קיימים (מתעדכן תוך כדי, כדי שגם שני פריטים זהים שמועברים יתאחדו)
+  // Items already at the target (updated as we go, so two identical items being moved also merge)
   const target = items
     .filter((i) => (i.location ?? "").trim() === dst)
     .map((i) => ({ id: i.id, name: i.name, amount: i.amount ?? "" }));
@@ -56,7 +57,7 @@ export function planRename(items: RenameItem[], from: string, to: string): Renam
   return { moveIds, merges, mergedCount: merges.reduce((n, m) => n + m.deleteIds.length, 0) };
 }
 
-// החלפת שם ברשימת שמות שנשמרה (סדר מיקומים, מיקומים מצומצמים). אם השם החדש כבר ברשימה, השם הישן פשוט יוצא.
+// Replaces a name in a saved name list (location order, collapsed locations). If the new name is already in the list, the old one is simply removed.
 export function renameInList(list: string[], from: string, to: string): string[] {
   const out: string[] = [];
   for (const l of list) {

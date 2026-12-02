@@ -1,5 +1,6 @@
-// מסווג רשימת מצרכים: קודם מילון (חינם ומיידי), ורק מה שהמילון לא הכיר נשלח ל-AI.
-// אם ה-AI נכשל, המצרך נשאר ב"אחר" והמשתמשת יכולה לשנות ידנית. הוספה לרשימה לא נחסמת.
+// src/lib/categorizeItems.ts
+// Categorizes a list of items: the dictionary first (free and instant); only unknown items are sent to the AI.
+// If the AI fails the item stays in "other" and the user can change it manually. Adding to the list is never blocked.
 import { CATEGORY_NAMES, OTHER, categorize } from "@/lib/categories";
 import { authedFetch } from "@/lib/apiFetch";
 

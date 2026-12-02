@@ -1,7 +1,8 @@
-// קטגוריות סופר: שם, אייקון ומילות מפתח לזיהוי מהיר (בלי AI).
-// הסדר ברשימה CATEGORIES הוא סדר ההתאמה: הקטגוריה הראשונה שמילת המפתח שלה
-// מופיעה בשם המצרך היא הנבחרת. לכן ספציפי ("שימורים") לפני כללי ("ירקות ופירות").
-// זה לא סדר ההצגה. סדר ההצגה (DEFAULT_ORDER) נפרד, והמשתמשת יכולה לשנות אותו.
+// src/lib/categories.ts
+// Supermarket categories: name, icon and keywords for fast matching (no AI).
+// The order of CATEGORIES is the matching order: the first category whose keyword
+// appears in the item name wins, so specific ones (canned goods) come before general ones (produce).
+// This is not the display order. The display order (DEFAULT_ORDER) is separate and the user can change it.
 
 export const OTHER = "אחר";
 
@@ -50,7 +51,7 @@ export const CATEGORIES: Category[] = [
   },
 ];
 
-// כל השמות, בסדר ברירת המחדל של ההצגה (חלבי, ירקות, בשר... ואז השאר).
+// All names in the default display order (dairy, produce, meat... then the rest).
 export const DEFAULT_ORDER: string[] = [
   "חלבי וביצים",
   "ירקות ופירות",
@@ -74,7 +75,7 @@ export function getEmoji(category: string): string {
   return EMOJI[category] ?? EMOJI[OTHER];
 }
 
-// סיווג לפי מילון בלבד. מצרך לא מוכר מקבל "אחר".
+// Dictionary-only categorization. An unknown item gets "other".
 export function categorize(name: string): string {
   const text = name.trim();
   for (const cat of CATEGORIES) {

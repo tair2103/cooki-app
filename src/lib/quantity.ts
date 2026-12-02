@@ -1,6 +1,7 @@
-// כמויות כטקסט חופשי ("2", "קרטון", "חצי קילו", "תבנית 12") ואיחוד ביניהן.
-// הכלל: מאחדים רק כשברור שאפשר (אותה יחידה). בכל מקרה אחר מחברים עם " + ",
-// כך שאף מידע לא הולך לאיבוד.
+// src/lib/quantity.ts
+// Quantities as free text ("2", "קרטון", "חצי קילו", "תבנית 12") and merging between them.
+// The rule: merge only when it is clearly possible (same unit). In every other case join with " + ",
+// so that no information is lost.
 
 const SINGULAR: Record<string, string> = {
   קרטונים: "קרטון",
@@ -50,19 +51,19 @@ const NUMBER_WORDS: Record<string, number> = {
   חצי: 0.5, רבע: 0.25,
 };
 
-// גרשיים וגרש בצורות שונות ← צורה אחת
+// quote and apostrophe variants -> one form
 function clean(word: string): string {
   return word.replace(/[״”“]/g, '"').replace(/[׳’‘`]/g, "'");
 }
 
-// אם המילה היא יחידה מוכרת, מחזיר את צורתה היחידה. אחרת null.
+// If the word is a known unit, returns its singular form. Otherwise null.
 export function unitOf(word: string): string | null {
   const w = clean(word);
   const single = SINGULAR[w] ?? w;
   return UNITS.has(single) ? single : null;
 }
 
-// אם המילה היא מספר (ספרות, שבר או מילה כמו "חצי"), מחזיר אותו. אחרת null.
+// If the word is a number (digits, a fraction or a word like "חצי"), returns it. Otherwise null.
 export function numberOf(word: string): number | null {
   const w = clean(word);
   if (/^\d+([.,]\d+)?$/.test(w)) return parseFloat(w.replace(",", "."));
@@ -73,8 +74,8 @@ export function numberOf(word: string): number | null {
 
 type Parsed = { value: number; unit: string } | null;
 
-// מחזיר ערך ויחידה רק אם הכמות ברורה: "2", "קרטון", "2 קרטונים", "חצי קילו".
-// "תבנית 12" (יחידה ואז מספר) לא ברורה: תבנית של 12, לא 12 תבניות.
+// Returns a value and unit only if the amount is clear: "2", "קרטון", "2 קרטונים", "חצי קילו".
+// "תבנית 12" (unit then number) is unclear: a tray of 12, not 12 trays.
 function parse(text: string): Parsed {
   const tokens = text.trim().split(/\s+/).filter(Boolean);
   if (tokens.length === 1) {
@@ -91,7 +92,7 @@ function parse(text: string): Parsed {
   return null;
 }
 
-// מחוץ לקובץ משתמשים בזה להשוואת כמויות (quantityCheck.ts)
+// Outside this file it is used for comparing quantities (quantityCheck.ts)
 export const parseQuantity = parse;
 
 const round = (v: number) => Math.round(v * 100) / 100;

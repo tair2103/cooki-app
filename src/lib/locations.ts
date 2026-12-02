@@ -1,10 +1,11 @@
-// מיקומים במזווה. ברירות מחדל, ובנוסף כל מיקום שהמשתמשת מקלידה בעצמה.
+// src/lib/locations.ts
+// Pantry locations: defaults, plus any location the user types in.
 import { getUi, patchUi } from "@/lib/uiStore";
 
 export const NO_LOCATION = "ללא מיקום";
 export const DEFAULT_LOCATIONS = ["מקרר", "מקפיא", "ארון", "מזווה"];
 
-// סדר ההצגה: ברירות המחדל, אחר כך מיקומים אישיים לפי א"ב, ובסוף "ללא מיקום"
+// Display order: the defaults, then custom locations alphabetically, and finally "no location"
 export function orderedLocations(used: string[]): string[] {
   const custom = Array.from(new Set(used))
     .filter((l) => l !== NO_LOCATION && !DEFAULT_LOCATIONS.includes(l))
@@ -12,11 +13,11 @@ export function orderedLocations(used: string[]): string[] {
   return [...DEFAULT_LOCATIONS, ...custom, NO_LOCATION];
 }
 
-// ---- סדר מיקומים שהמשתמשת בחרה (נשמר בחשבון שלה, דרך lib/uiStore.ts) ----
+// ---- The location order chosen by the user (saved to their account through lib/uiStore.ts) ----
 
-// הסדר להצגה (בלי "ללא מיקום", שתמיד בסוף): קודם מה שנשמר ועדיין קיים,
-// ואחר כך מיקומים חדשים שעוד לא סודרו, בסדר ברירת המחדל.
-// hidden = מיקומי ברירת מחדל שהמשתמשת מחקה. הם נעלמים מההצעות, אלא אם יש בהם פריטים.
+// The display order (excluding "no location", which is always last): first what was saved and still exists,
+// then new locations that were not ordered yet, in the default order.
+// hidden = default locations the user deleted. They disappear from the suggestions unless they still contain items.
 export function applyLocationOrder(saved: string[], used: string[], hidden: string[] = []): string[] {
   const universe = orderedLocations(used).filter(
     (l) => l !== NO_LOCATION && !(hidden.includes(l) && !used.includes(l))
@@ -25,7 +26,7 @@ export function applyLocationOrder(saved: string[], used: string[], hidden: stri
   return [...unique.filter((l) => universe.includes(l)), ...universe.filter((l) => !unique.includes(l))];
 }
 
-// שומרים גם מיקומים שכרגע ריקים, כדי שאם יחזרו בעתיד הם יחזרו למקום שלהם
+// Locations that are currently empty are kept too, so that if they come back they return to their place
 export function mergeSavedOrder(newOrder: string[], saved: string[]): string[] {
   return [...newOrder, ...saved.filter((l) => !newOrder.includes(l))];
 }
@@ -42,7 +43,7 @@ export function resetLocationOrder() {
   patchUi({ locationOrder: [] });
 }
 
-// ---- מיקומי ברירת מחדל שהמשתמשת מחקה ----
+// ---- Default locations the user deleted ----
 export function loadHiddenLocations(): string[] {
   return getUi().hiddenLocations.filter((l) => DEFAULT_LOCATIONS.includes(l));
 }
@@ -51,7 +52,7 @@ export function saveHiddenLocations(hidden: string[]) {
   patchUi({ hiddenLocations: hidden });
 }
 
-// ---- מיקומים שמצומצמים (סגורים) בתצוגה ----
+// ---- Locations collapsed (closed) in the view ----
 export function loadCollapsedLocations(): string[] {
   return getUi().collapsedLocations;
 }

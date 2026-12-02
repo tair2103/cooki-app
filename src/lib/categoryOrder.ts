@@ -1,9 +1,10 @@
-// סדר הקטגוריות שהמשתמשת בחרה. נשמר בחשבון שלה (דרך lib/uiStore.ts).
+// src/lib/categoryOrder.ts
+// The category order chosen by the user, saved to their account (through lib/uiStore.ts).
 import { DEFAULT_ORDER } from "@/lib/categories";
 import { getUi, patchUi } from "@/lib/uiStore";
 
-// מנקה ערך שמור: רק קטגוריות מוכרות, בלי כפילויות,
-// וקטגוריות שחסרות (למשל חדשות שנוספו בעתיד) מתווספות בסוף.
+// Cleans a saved value: known categories only, no duplicates,
+// and missing categories (for example ones added later) are appended at the end.
 export function normalizeOrder(saved: unknown): string[] {
   const valid = Array.isArray(saved)
     ? saved.filter((c): c is string => typeof c === "string" && DEFAULT_ORDER.includes(c))
@@ -20,9 +21,9 @@ export function saveOrder(order: string[]) {
   patchUi({ categoryOrder: order });
 }
 
-// מזיז קטגוריה צעד אחד למעלה או למטה ביחס לקטגוריות שמוצגות כרגע על המסך.
-// קטגוריות ריקות מוסתרות, ולכן מחליפים עם השכנה המוצגת ולא עם השכנה ברשימה המלאה,
-// אחרת לחיצה על החץ הייתה נראית כאילו לא קרה כלום.
+// Moves a category one step up or down relative to the categories currently shown.
+// Empty categories are hidden, so we swap with the visible neighbor and not the neighbor in the full list,
+// otherwise clicking the arrow would look like nothing happened.
 export function moveAmongVisible(
   order: string[],
   category: string,

@@ -1,5 +1,6 @@
-// בדיקת התחברות ומכסה בשרת (נתיבי /api). רץ רק בשרת.
-// העיקרון: הדפדפן שולח את אישור ההתחברות, והשרת מאמת אותו מול Supabase ולא סומך על מה שהדפדפן אומר.
+// src/lib/serverAuth.ts
+// Server-side auth and quota checks (/api routes). Runs on the server only.
+// Principle: the browser sends the auth token, and the server verifies it against Supabase instead of trusting what the browser says.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { QUOTAS, bearerToken, quotaVerdict, reservationId, type QuotaKind } from "@/lib/quotaConfig";
@@ -20,13 +21,13 @@ export async function authenticate(request: Request): Promise<Authed | AuthFaile
     return fail(500, "שגיאת הגדרות בשרת.");
   }
 
-  // לקוח שפועל בשם המשתמשת (עם ה-token שלה), כך ש-auth.uid() ב-SQL וה-RLS עובדים עבורה
+  // A client acting on behalf of the user (with their token), so auth.uid() in SQL and RLS work for them
   const supabase = createClient(url, anon, {
     global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  // אימות מול שרת ההתחברות של Supabase (לא רק קריאת ה-token)
+  // verification against the Supabase auth server (not just decoding the token)
   const { data, error } = await supabase.auth.getUser(token);
   if (error || !data?.user) return fail(401, "ההתחברות פגה. צריך להתחבר מחדש.");
 
@@ -35,8 +36,8 @@ export async function authenticate(request: Request): Promise<Authed | AuthFaile
 
 export type QuotaGrant = { ok: true; reservation: string | null } | { ok: false; response: NextResponse };
 
-// בודק ומעלה את מונה המכסה. אם אסור להמשיך: ok=false עם תשובת שגיאה מוכנה.
-// אם מותר: reservation הוא המזהה שמאפשר להחזיר את המכסה אם הפעולה תיכשל בגלל ה-AI (נשאר בשרת בלבד).
+// Checks and increments the quota counter. If the caller must stop: ok=false with a ready error response.
+// If allowed: reservation is the id that allows refunding the quota if the action fails because of the AI (it never leaves the server).
 export async function enforceQuota(supabase: SupabaseClient, kind: QuotaKind): Promise<QuotaGrant> {
   const { data, error } = await supabase.rpc("consume_ai_quota", {
     p_kind: kind,
@@ -49,7 +50,7 @@ export async function enforceQuota(supabase: SupabaseClient, kind: QuotaKind): P
   return { ok: true, reservation: reservationId(data) };
 }
 
-// מחזיר מכסה שנוצלה לשווא. כשל בהחזרה לא מפיל את הבקשה (רק נרשם ביומן).
+// Refunds quota that was used in vain. A failed refund does not fail the request (it is only logged).
 export async function refundQuota(supabase: SupabaseClient, reservation: string | null): Promise<void> {
   if (!reservation) return;
   try {

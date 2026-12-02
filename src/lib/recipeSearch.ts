@@ -1,4 +1,5 @@
-// חיפוש וסינון מתכונים בספר המתכונים. לוגיקה טהורה (בלי DB).
+// src/lib/recipeSearch.ts
+// Search and filtering for the recipe book. Pure logic (no DB).
 import { tokens } from "@/lib/pantryCheck";
 
 export type SearchableRecipe = {
@@ -10,14 +11,14 @@ export type SearchableRecipe = {
   folder_id?: string | null;
 };
 
-// בחירת "איפה מחפשים": הכל / רק מתכונים בלי תיקייה / תיקייה מסוימת
+// Where to search: everything / recipes without a folder / a specific folder
 export type FolderFilter = "all" | "none" | string;
 
 const NIQQUD = /[֑-ׇ]/g;
 const normalize = (t: string) => t.replace(NIQQUD, "").toLowerCase();
 
-// כל מילה בחיפוש חייבת להתחיל מילה במתכון (בשם, במצרכים, במטבח או בסוג המנה).
-// מתאים גם תוך כדי הקלדה ("ביצ" מוצא "ביצים") וגם לצורות שונות ("ביצה" מוצא "ביצים").
+// Every search word must start a word in the recipe (name, ingredients, cuisine or dish type).
+// Works while typing ("ביצ" finds "ביצים") and across word forms ("ביצה" finds "ביצים").
 export function matchesQuery(recipe: SearchableRecipe, query: string): boolean {
   const words = normalize(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return true;
@@ -25,7 +26,7 @@ export function matchesQuery(recipe: SearchableRecipe, query: string): boolean {
   const haystack = [recipe.title, recipe.cuisine, recipe.dish_type, recipe.meal_time, ...recipe.ingredients.map((i) => i.name)]
     .filter(Boolean)
     .join(" ");
-  // מתחילת מילה בלבד: "שוק" מוצא "שוקולד" אבל לא את "שקשוקה"
+  // Word starts only: "שוק" finds "שוקולד" but not "שקשוקה"
   const plainWords = normalize(haystack).split(/[^א-תa-z0-9]+/).filter(Boolean);
   const stems = tokens(haystack);
 
@@ -52,7 +53,7 @@ export function countByFolder(recipes: SearchableRecipe[], folderIds: string[]) 
   let none = 0;
   for (const r of recipes) {
     if (r.folder_id && r.folder_id in byFolder) byFolder[r.folder_id]++;
-    else none++; // תיקייה שלא קיימת יותר נחשבת "ללא תיקייה"
+    else none++; // a folder that no longer exists counts as "no folder"
   }
   return { all: recipes.length, none, byFolder };
 }

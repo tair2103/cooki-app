@@ -1,11 +1,12 @@
-// מאגר העדפות התצוגה בזיכרון, עם שמירה ל-Supabase (לפי משתמשת).
-// הקוד הקיים ממשיך לקרוא ולכתוב בצורה סינכרונית (loadX / saveX ב-locations.ts וב-categoryOrder.ts),
-// והמאגר הזה שומר ברקע ואחרי השהיה קצרה, כדי לא לשלוח בקשה על כל לחיצה.
-// אם בסיס הנתונים לא זמין, ההעדפות נשמרות בדפדפן כגיבוי.
+// src/lib/uiStore.ts
+// In-memory store of display preferences, persisted to Supabase per user.
+// Existing code keeps reading and writing synchronously (loadX / saveX in locations.ts and categoryOrder.ts),
+// while this store saves in the background after a short delay, so it does not send a request on every click.
+// If the database is unavailable, preferences are kept in the browser as a fallback.
 import { supabase } from "@/lib/supabase";
 import { EMPTY_UI, isEmptyUi, normalizeUi, type UiSettings } from "@/lib/uiSettings";
 
-// המפתחות הישנים (localStorage). משמשים להעברה חד-פעמית ולגיבוי.
+// The old localStorage keys, used for a one-time migration and as a fallback.
 const LEGACY_KEYS: Record<keyof UiSettings, string> = {
   categoryOrder: "cooki_category_order",
   locationOrder: "cooki_location_order",
@@ -67,7 +68,7 @@ export function getUi(): UiSettings {
 
 export function patchUi(patch: Partial<UiSettings>): void {
   state = normalizeUi({ ...state, ...patch });
-  if (!hydratedFor) return; // עוד לא נטען, או שאין משתמשת מחוברת
+  if (!hydratedFor) return; // not loaded yet, or no user is signed in
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => {
     timer = null;
@@ -75,7 +76,7 @@ export function patchUi(patch: Partial<UiSettings>): void {
   }, SAVE_DELAY_MS);
 }
 
-// שומר מיד שינוי שממתין (לפני התנתקות או סגירת הלשונית)
+// Immediately saves a pending change (before sign-out or closing the tab)
 export async function flushUi(): Promise<void> {
   if (!timer) return;
   clearTimeout(timer);
@@ -83,7 +84,7 @@ export async function flushUi(): Promise<void> {
   await save();
 }
 
-// טוען את ההעדפות של המשתמשת המחוברת (פעם אחת לכל משתמשת). בטוח לקרוא כמה פעמים.
+// Loads the signed-in user's preferences (once per user). Safe to call several times.
 export function ensureHydrated(): Promise<void> {
   if (hydrating) return hydrating;
   hydrating = (async () => {
@@ -104,7 +105,7 @@ export function ensureHydrated(): Promise<void> {
     } else if (data?.ui) {
       state = normalizeUi(data.ui);
     } else {
-      // עוד אין העדפות בחשבון: מעבירים את מה ששמור בדפדפן, פעם אחת
+      // no preferences in the account yet: migrate what is stored in the browser, once
       state = readLegacy();
       hydratedFor = uid;
       if (!isEmptyUi(state) && (await save())) clearLegacy();
@@ -116,7 +117,7 @@ export function ensureHydrated(): Promise<void> {
   return hydrating;
 }
 
-// ניקוי בהתנתקות, כדי שמשתמשת אחרת באותו דפדפן לא תראה את ההעדפות
+// Cleared on sign-out, so another user in the same browser does not see the preferences
 export function resetUiStore(): void {
   if (timer) clearTimeout(timer);
   timer = null;

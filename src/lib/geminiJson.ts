@@ -1,13 +1,14 @@
-// קריאה ל-Gemini שמחזירה JSON, עם אותה שרשרת מודלים וטיפול בתקלות כמו ביצירת מתכונים.
-// תומכת גם בטקסט וגם בסרטון (קובץ שהועלה או קישור ליוטיוב).
-// קוד לשרת בלבד (משתמש במפתח ה-API). משמש כרגע את ייבוא המתכונים.
+// src/lib/geminiJson.ts
+// A Gemini call that returns JSON, with the same model chain and error handling as recipe generation.
+// Supports both text and video (an uploaded file or a YouTube link).
+// Server-only code (uses the API key). Currently used by recipe import.
 import { GoogleGenAI } from "@google/genai";
 
-// לפי סדר עדיפות. המכסה נספרת לכל מודל בנפרד, אז אם אחד נגמר עוברים לבא.
+// In priority order. The quota is counted per model, so when one runs out we move to the next.
 const MODELS = ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
-const DEFAULT_TIMEOUT_MS = 25000; // ייבוא מקבל טקסט ארוך, אז קצת יותר זמן מיצירת מתכונים
+const DEFAULT_TIMEOUT_MS = 25000; // import receives longer text, so allow a bit more time than recipe generation
 
-// חלקי הבקשה: טקסט, או סרטון (fileUri של קובץ שהועלה, או קישור ליוטיוב)
+// Request parts: text, or video (the fileUri of an uploaded file, or a YouTube link)
 export type Part = { text: string } | { fileData: { fileUri: string; mimeType?: string } };
 
 export type GeminiJsonResult =
@@ -20,8 +21,8 @@ const isQuota = (e: any) => /429|RESOURCE_EXHAUSTED|quota/.test(msgOf(e));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type Options = {
-  timeoutMs?: number; // זמן לכל מודל
-  deadlineMs?: number; // סך הזמן לכל המודלים יחד: אחריו לא מנסים מודל נוסף
+  timeoutMs?: number; // time per model
+  deadlineMs?: number; // total time for all models together: no further model is tried after it
 };
 
 export async function generateJsonText(
@@ -76,8 +77,8 @@ export async function generateJsonText(
   return { ok: false, reason: "failed" };
 }
 
-// ---- העלאת קובץ סרטון ל-Gemini (Files API) ----
-// הקובץ נשמר אצל Google זמן קצר, ואנחנו מוחקים אותו מיד אחרי השימוש (deleteUploadedFile).
+// ---- Uploading a video file to Gemini (Files API) ----
+// The file is kept at Google for a short time, and we delete it right after use (deleteUploadedFile).
 const UPLOAD_PROCESS_TIMEOUT_MS = 90000;
 
 export async function uploadVideo(file: Blob, mimeType: string): Promise<{ part: Part; name: string }> {
@@ -85,7 +86,7 @@ export async function uploadVideo(file: Blob, mimeType: string): Promise<{ part:
   let uploaded = await ai.files.upload({ file, config: { mimeType } });
   const name = uploaded.name as string;
 
-  // Google צריכה זמן לעבד את הסרטון לפני שאפשר להשתמש בו
+  // Google needs time to process the video before it can be used
   const startedAt = Date.now();
   while (uploaded.state === "PROCESSING") {
     if (Date.now() - startedAt > UPLOAD_PROCESS_TIMEOUT_MS) {
@@ -107,7 +108,7 @@ export async function deleteUploadedFile(name: string) {
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     await ai.files.delete({ name });
   } catch (e) {
-    // לא קריטי: הקובץ נמחק ממילא אוטומטית אחרי זמן קצר
+    // not critical: the file is deleted automatically after a short time anyway
     console.error("מחיקת הקובץ שהועלה נכשלה:", msgOf(e));
   }
 }

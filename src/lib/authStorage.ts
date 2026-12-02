@@ -1,8 +1,9 @@
-// "הישאר/י מחובר/ת": שולט במשך ההתחברות.
-//   מסומן: ההתחברות נשמרת בדפדפן גם אחרי סגירה (כמו עד עכשיו).
-//   לא מסומן: ההתחברות נשמרת רק כל עוד הדפדפן פתוח. בסגירה הוא מתנתק, אבל אפשר לפתוח כמה לשוניות באותה הפעלה.
-// איך: ה-session נשמר ב-localStorage כרגיל, ובנוסף "עוגיית הפעלה" (בלי תאריך תפוגה) שהדפדפן מוחק כשנסגר.
-// כשלא מסומן "הישאר מחובר" והעוגייה חסרה, ההתחברות השמורה נמחקת ומוצג מסך הכניסה.
+// src/lib/authStorage.ts
+// "Stay signed in" controls how long the login lasts.
+//   Checked: the login is kept in the browser even after it is closed.
+//   Unchecked: the login lasts only while the browser stays open. Closing it signs the user out, but several tabs can be opened in the same session.
+// How: the session is stored in localStorage as usual, plus a session cookie (no expiry date) that the browser deletes when it closes.
+// When "stay signed in" is unchecked and the cookie is missing, the stored login is removed and the login screen is shown.
 
 export const REMEMBER_KEY = "cooki_remember";
 export const ALIVE_COOKIE = "cooki_alive";
@@ -15,7 +16,7 @@ export type KV = {
 
 export type AliveMarker = { has(): boolean; set(): void };
 
-// מזהה את המפתח שבו Supabase שומרת את ההתחברות (sb-<project>-auth-token)
+// Detects the key where Supabase stores the session (sb-<project>-auth-token)
 const isSessionKey = (key: string) => key.endsWith("-auth-token");
 
 export function createAuthStorage(store: KV, alive: AliveMarker): KV {
@@ -23,7 +24,7 @@ export function createAuthStorage(store: KV, alive: AliveMarker): KV {
   return {
     getItem(key) {
       if (!remembered() && !alive.has()) {
-        // הדפדפן נסגר מאז ההתחברות האחרונה: ההתחברות פגה
+        // The browser was closed since the last login: the session has expired
         store.removeItem(key);
         return null;
       }
@@ -35,7 +36,7 @@ export function createAuthStorage(store: KV, alive: AliveMarker): KV {
     },
     removeItem(key) {
       store.removeItem(key);
-      if (isSessionKey(key)) store.removeItem(REMEMBER_KEY); // התנתקות: הבחירה מתאפסת
+      if (isSessionKey(key)) store.removeItem(REMEMBER_KEY); // sign-out: the choice is reset
     },
   };
 }
@@ -45,7 +46,7 @@ export function setRemember(store: KV, value: boolean): void {
   else store.removeItem(REMEMBER_KEY);
 }
 
-// ---- המימוש בדפדפן (לא רץ בשרת) ----
+// ---- Browser implementation (does not run on the server) ----
 function browserStore(): KV | null {
   try {
     return typeof window !== "undefined" ? window.localStorage : null;
@@ -59,11 +60,11 @@ const browserAlive: AliveMarker = {
   set: () => {
     if (typeof document === "undefined") return;
     const secure = typeof location !== "undefined" && location.protocol === "https:" ? "; Secure" : "";
-    document.cookie = `${ALIVE_COOKIE}=1; path=/; SameSite=Lax${secure}`; // בלי expires: נמחקת כשהדפדפן נסגר
+    document.cookie = `${ALIVE_COOKIE}=1; path=/; SameSite=Lax${secure}`; // no expires: deleted when the browser closes
   },
 };
 
-// ה-storage שמועבר ל-Supabase. בשרת (בלי דפדפן) מחזיר זיכרון ריק.
+// The storage object passed to Supabase. On the server (no browser) it returns an empty in-memory store.
 export function getBrowserAuthStorage(): KV {
   const store = browserStore();
   if (!store) return { getItem: () => null, setItem: () => {}, removeItem: () => {} };

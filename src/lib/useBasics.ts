@@ -1,5 +1,6 @@
-// טוען ושומר את רשימת מוצרי הבסיס של המשתמשת המחוברת (טבלת user_settings).
-// אם הטעינה נכשלה או שעוד לא הוגדרה רשימה, משתמשים בברירת המחדל.
+// src/lib/useBasics.ts
+// Loads and saves the signed-in user's basics list (user_settings table).
+// If loading failed or no list was set yet, the default is used.
 "use client";
 
 import { useEffect, useState } from "react";
@@ -28,7 +29,7 @@ export function useBasics() {
     };
   }, []);
 
-  // list = null מאפס לברירת המחדל. המסך מתעדכן רק אחרי שהשמירה הצליחה. מחזיר הודעת שגיאה או null.
+  // list = null resets to the default. The screen updates only after the save succeeded. Returns an error message or null.
   async function save(list: Basic[] | null): Promise<string | null> {
     const normalized = list === null ? null : normalizeBasics(list);
     const { error } = await supabase
