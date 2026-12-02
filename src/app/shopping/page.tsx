@@ -1,4 +1,4 @@
-// src/app/shopping/page.tsx  ->  הכתובת: /shopping
+// src/app/shopping/page.tsx -> URL: /shopping
 "use client";
 
 import { useEffect, useState } from "react";
@@ -33,14 +33,14 @@ export default function ShoppingList() {
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
   const [isAdding, setIsAdding] = useState(false);
-  // עריכת פריט: שם וכמות
+  // Editing an item: name and quantity
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editAmount, setEditAmount] = useState("");
-  // סדר הקטגוריות. מתחיל בברירת מחדל, ונטען מהדפדפן אחרי שהעמוד עולה.
+  // The category order. Starts with the default and is loaded from the browser after the page mounts.
   const [order, setOrder] = useState<string[]>(DEFAULT_ORDER);
 
-  // סדר הקטגוריות נטען מהחשבון, ולכן מחכים עד שהוא מוכן
+  // The category order is loaded from the account, so we wait until it is ready
   const uiReady = useUiReady();
   useEffect(() => {
     fetchItems();
@@ -61,11 +61,11 @@ export default function ShoppingList() {
     setIsLoading(false);
   }
 
-  // פריטים שעוד לא נקנו. רק איתם מאחדים, פריט שכבר נקנה נחשב חדש.
+  // Items that are not bought yet. Only these are merged with; an already bought item counts as new.
   const openItems = () =>
     items.filter((i) => !i.is_checked).map((i) => ({ id: i.id, name: i.name, amount: i.amount }));
 
-  // שמירה משותפת להוספה בודדת ולהוספה מהירה: פריט קיים מתעדכן באיחוד כמויות, חדש נוסף
+  // Shared save for single and quick add: an existing item is updated by merging quantities, a new one is added
   async function saveRows(rows: BulkRow[]): Promise<boolean> {
     const plan = planMerge(openItems(), rows);
 
@@ -102,7 +102,7 @@ export default function ShoppingList() {
     if (!trimmed) return;
 
     setIsAdding(true);
-    // פריט שכבר ברשימה לא צריך סיווג מחדש (וגם לא קריאה ל-AI)
+    // An item already on the list does not need to be categorized again (and needs no AI call)
     const isExisting = !!findMatch(openItems(), trimmed);
     const categories = isExisting ? {} : await categorizeMany([trimmed]);
 
@@ -221,7 +221,7 @@ export default function ShoppingList() {
     saveOrder(next);
   }
 
-  // קטגוריה לא מוכרת (למשל ערך ישן) נספרת כ"אחר"
+  // An unknown category (for example an old value) counts as "other"
   const categoryOf = (item: ShoppingItem) =>
     CATEGORY_NAMES.includes(item.category) ? item.category : OTHER;
 
@@ -233,7 +233,7 @@ export default function ShoppingList() {
       .sort((a, b) => Number(a.is_checked) - Number(b.is_checked)),
   }));
 
-  // רק קטגוריות שיש בהן פריטים מוצגות על המסך
+  // Only categories that contain items are shown on screen
   const visibleGroups = groups.filter((g) => g.list.length > 0);
   const isDefaultOrder = order.join("|") === DEFAULT_ORDER.join("|");
 

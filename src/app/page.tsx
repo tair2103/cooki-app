@@ -29,7 +29,7 @@ import {
   type Option,
 } from "@/lib/filters";
 
-// תיבת בחירה אחת עם תווית. משמשת לכל הפילטרים.
+// A single select box with a label. Used for all the filters.
 function FilterSelect({
   label,
   value,
@@ -65,16 +65,16 @@ export default function Home() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [errorMsg, setErrorMsg] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  // הודעה קצרה לכל כרטיס אחרי הוספה לרשימת הקניות (לפי מספר הכרטיס)
+  // A short message per card after adding to the shopping list (by card index)
   const [shoppingMsgs, setShoppingMsgs] = useState<Record<number, string>>({});
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
-  // האם כבר טענו את הזיכרון. עד אז לא שומרים, כדי שהמצב הריק ההתחלתי לא ידרוס אותו.
+  // Whether the memory was already loaded. Until then nothing is saved, so the initial empty state does not overwrite it.
   const [hydrated, setHydrated] = useState(false);
-  // אילו כרטיסי מתכון (לפי מספר) כבר נשמרו, כדי לא לשמור פעמיים
+  // Which recipe cards (by index) were already saved, to avoid saving twice
   const [savedIndexes, setSavedIndexes] = useState<number[]>([]);
 
   useEffect(() => {
-    // טעינת הזיכרון הזמני: מתכונים שהופקו קודם, סימוני שמירה ופילטרים
+    // Loading the temporary memory: previously generated recipes, saved markers and filters
     const saved = loadHomeState();
     if (saved) {
       setRecipes(saved.recipes);
@@ -85,13 +85,13 @@ export default function Home() {
     setHydrated(true);
   }, []);
 
-  // כל שינוי באחד הערכים האלה נשמר אוטומטית
+  // Any change to one of these values is saved automatically
   useEffect(() => {
     if (!hydrated) return;
     saveHomeState({ recipes, savedIndexes, shoppingMsgs, filters });
   }, [hydrated, recipes, savedIndexes, shoppingMsgs, filters]);
 
-  // משנה פילטר אחד. אם סוג המנה כבר לא "ארוחה", מאפסים את זמן היום.
+  // Changes a single filter. If the dish type is no longer "meal", the meal time is reset.
   function updateFilter(key: keyof Filters, value: string) {
     setFilters((prev) => {
       const next = { ...prev, [key]: value };
@@ -100,7 +100,7 @@ export default function Home() {
     });
   }
 
-  // מנקה את המתכונים שמוצגים (ואת הזיכרון שלהם). הפילטרים נשארים.
+  // Clears the displayed recipes (and their memory). The filters stay.
   function clearRecipes() {
     setRecipes([]);
     setSavedIndexes([]);
@@ -109,7 +109,7 @@ export default function Home() {
   }
 
   async function generateRecipes() {
-    // ג'נרוט חדש מחליף את המתכונים הקיימים, אז מבקשים אישור אם יש כאלה שעוד לא נשמרו
+    // A new generation replaces the existing recipes, so ask for confirmation if some of them are not saved yet
     const hasUnsaved = recipes.some((_, i) => !savedIndexes.includes(i));
     if (
       hasUnsaved &&
@@ -150,7 +150,7 @@ export default function Home() {
     }
   }
 
-  // שומר מתכון אחד בטבלת recipes
+  // Saves a single recipe to the recipes table
   async function saveRecipe(recipe: Recipe, index: number) {
     setErrorMsg("");
 
@@ -270,7 +270,7 @@ export default function Home() {
 
           {recipes.map((recipe, index) => {
             const isSaved = savedIndexes.includes(index);
-            // בדיקה לפי המזווה העדכני, כולל כמויות (לא רק האם המצרך קיים)
+            // Check against the current pantry, including quantities (not only whether the ingredient exists)
             const assessed = assessRecipe(
               recipe,
               pantryItems.map((p) => ({ name: p.item_name, amount: p.quantity })),
@@ -299,7 +299,7 @@ export default function Home() {
                 <ul style={{ paddingInlineStart: "1.25rem", marginTop: 0, listStyle: "none" }}>
                   {recipe.ingredients.map((ing, i) => {
                     const a = assessed[i];
-                    // מצרך שנחשב "בבית" רק כי הוא ברשימת הבסיס, לא כי הוא במזווה
+                    // An ingredient counted as "at home" only because it is on the basics list, not because it is in the pantry
                     const basicOnly = a.status === "ok" && isBasicOnly(ing.name, pantryItems.map((p) => p.item_name), basics);
                     return (
                       <li key={i} style={{ color: a.status === "ok" ? "inherit" : "#b45309" }}>

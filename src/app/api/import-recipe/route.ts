@@ -1,6 +1,6 @@
 // src/app/api/import-recipe/route.ts  ->  POST /api/import-recipe
-// מקבל קישור לדף מתכון, טקסט חופשי, או סרטון (קובץ / קישור ליוטיוב) עם תיאור אופציונלי.
-// מחזיר מתכון במבנה של cooki לתצוגה מקדימה (לא שומר כלום).
+// Accepts a recipe page link, free text, or a video (a file / a YouTube link) with an optional description.
+// Returns a recipe in cooki's structure for a preview (saves nothing).
 import { lookup } from "node:dns/promises";
 import { Type } from "@google/genai";
 import { NextResponse } from "next/server";
@@ -20,13 +20,13 @@ import {
   validateImportUrl,
 } from "@/lib/recipeImport";
 
-const MAX_TEXT_CHARS = 15000; // טקסט או תיאור שהמשתמשת הדביקה
+const MAX_TEXT_CHARS = 15000; // text or a description pasted by the user
 const MAX_URL_CHARS = 2000;
-const MAX_HTML_BYTES = 2_000_000; // דף גדול מזה נחתך
+const MAX_HTML_BYTES = 2_000_000; // a page larger than this is truncated
 const FETCH_TIMEOUT_MS = 10000;
 const MAX_REDIRECTS = 3;
-const MIN_PAGE_TEXT = 200; // פחות מזה כנראה דף שנטען ב-JavaScript או חסום
-// סרטון לוקח יותר זמן מטקסט: זמן לכל מודל, וגג לכל הניסיונות יחד
+const MIN_PAGE_TEXT = 200; // less than this is probably a page rendered by JavaScript, or blocked
+// A video takes longer than text: a time limit per model, and a cap for all attempts together
 const VIDEO_TIMEOUT_MS = 60000;
 const VIDEO_DEADLINE_MS = 120000;
 
@@ -38,7 +38,7 @@ class ImportError extends Error {
   }
 }
 
-// ---- מצב Mock: מתכון קבוע בלי לפנות לרשת ול-Gemini (USE_MOCK=true ב-.env.local) ----
+// ---- Mock mode: a fixed recipe with no network or Gemini call (USE_MOCK=true in .env.local) ----
 const MOCK = {
   title: "פנקייק בננה (דוגמה)",
   dish_type: "ארוחה",
@@ -56,7 +56,7 @@ const MOCK = {
 };
 const MOCK_NOTES = ["בסרטון משתמשים ב-2 בננות ובתיאור כתוב 3 (בחרתי 2, כמו בסרטון).", "התיאור מזכיר וניל, שלא מופיע בסרטון (הוספתי למצרכים)."];
 
-// ---- קלט: אחד משלושה סוגים ----
+// ---- Input: one of three kinds ----
 type VideoFile = Blob & { name?: string };
 type Input =
   | { kind: "url"; url: string }
@@ -91,7 +91,7 @@ async function readInput(request: Request): Promise<Input> {
   if (url.length > MAX_URL_CHARS || youtubeRaw.length > MAX_URL_CHARS) throw new ImportError("הקישור ארוך מדי.");
   if (text.length > MAX_TEXT_CHARS) throw new ImportError(`הטקסט ארוך מדי (עד ${MAX_TEXT_CHARS} תווים).`);
 
-  // קישור ליוטיוב שהוזן בשדה הקישור הרגיל מטופל כסרטון, לא כדף אינטרנט
+  // A YouTube link entered in the regular link field is handled as a video, not as a web page
   if (url && parseYoutubeUrl(url)) {
     youtubeRaw = url;
     url = "";
@@ -121,7 +121,7 @@ async function readInput(request: Request): Promise<Input> {
   return { kind: "text", text };
 }
 
-// ---- הורדת הדף, בזהירות: השרת פותח כתובת שהמשתמשת הקלידה ----
+// ---- Downloading the page, carefully: the server opens a URL typed by the user ----
 async function assertPublicHost(hostname: string) {
   let addresses: { address: string }[];
   try {
@@ -134,8 +134,8 @@ async function assertPublicHost(hostname: string) {
   }
 }
 
-// הערה: בין בדיקת ה-DNS לבין ההורדה עצמה יש חלון קצר שבו הכתובת יכולה להשתנות (DNS rebinding).
-// לאפליקציה שרצה אצלך זה לא מסוכן. לפני פרסום כדאי להריץ את ההורדה בסביבה מבודדת או מאחורי proxy חוסם.
+// Note: between the DNS check and the download itself there is a short window in which the address can change (DNS rebinding).
+// For an app running only on your own machine this is not dangerous. Before a public launch, consider running the download in an isolated environment or behind a blocking proxy.
 async function fetchHtml(startUrl: URL): Promise<string> {
   let url = startUrl;
 
@@ -171,7 +171,7 @@ async function fetchHtml(startUrl: URL): Promise<string> {
     const type = res.headers.get("content-type") ?? "";
     if (!/html|xml|text\/plain/i.test(type)) throw new ImportError("הקישור לא מוביל לדף אינטרנט.");
 
-    // קוראים עד תקרת גודל ולא יותר
+    // read up to a size cap and no more
     const reader = res.body?.getReader();
     if (!reader) throw new ImportError("הדף ריק.", 502);
     const chunks: Uint8Array[] = [];
@@ -188,7 +188,7 @@ async function fetchHtml(startUrl: URL): Promise<string> {
   throw new ImportError("יותר מדי הפניות בדרך לדף.", 502);
 }
 
-// ---- המבנה שמבקשים מ-Gemini ----
+// ---- The structure requested from Gemini ----
 const IMPORT_SCHEMA = {
   type: Type.OBJECT,
   properties: {
@@ -208,7 +208,7 @@ const IMPORT_SCHEMA = {
       },
     },
     steps: { type: Type.ARRAY, items: { type: Type.STRING } },
-    // הבדלים בין הסרטון לתיאור. ריק אם אין סרטון ותיאור, או אם הם תואמים.
+    // Differences between the video and the description. Empty if there is no video and description pair, or if they match.
     notes: { type: Type.ARRAY, items: { type: Type.STRING } },
   },
   required: ["is_recipe", "title", "dish_type", "meal_time", "cuisine", "difficulty", "prep_minutes", "ingredients", "steps", "notes"],
@@ -274,15 +274,15 @@ const ERRORS = {
 
 export async function POST(request: Request) {
   let uploadedName: string | null = null;
-  // מחזיר מכסה כשהייבוא נכשל מסיבה שאינה באשמת המשתמשת (עומס AI, תקלה, קישור שלא נטען).
-  // לא מחזירים כשה-AI ענה שהתוכן אינו מתכון, כי אז הוא כבר עבד.
+  // Refunds the quota when the import fails for a reason that is not the user's fault (AI overload, an error, a link that did not load).
+  // No refund when the AI answered that the content is not a recipe, because it already did its work.
   let refund: (() => Promise<void>) | null = null;
   try {
-    // קודם כל התחברות, לפני קריאת גוף הבקשה (שיכול להיות סרטון גדול)
+    // Authentication first, before reading the request body (which may be a large video)
     const auth = await authenticate(request);
     if (!auth.ok) return auth.response;
 
-    // גודל הבקשה נבדק לפני שקוראים אותה: סרטון עד MAX_VIDEO_BYTES (ועוד מעט לשדות הטופס), אחרת JSON קטן
+    // The request size is checked before reading it: a video up to MAX_VIDEO_BYTES (plus a little for the form fields), otherwise a small JSON
     const isForm = (request.headers.get("content-type") ?? "").includes("multipart/form-data");
     const tooBig = checkBodySize(request.headers.get("content-length"), isForm ? MAX_VIDEO_BYTES + 1_000_000 : MAX_IMPORT_JSON_BYTES);
     if (tooBig) return NextResponse.json({ error: tooBig.status === 413 ? "הבקשה גדולה מדי (סרטון עד 60MB)." : tooBig.error }, { status: tooBig.status });
@@ -303,7 +303,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: ERRORS.no_key.error }, { status: ERRORS.no_key.status });
     }
 
-    // מכסה יומית: סרטון נספר בנפרד, כי הוא הכבד ביותר
+    // Daily quota: video is counted separately because it is the heaviest
     const quota = await enforceQuota(auth.supabase, input.kind === "video" ? "video" : "ai");
     if (!quota.ok) return quota.response;
     refund = () => refundQuota(auth.supabase, quota.reservation);
@@ -313,7 +313,7 @@ export async function POST(request: Request) {
     let sourceUrl: string | null = null;
 
     if (input.kind === "video") {
-      // ---- סרטון (+ תיאור אופציונלי) ----
+      // ---- Video (+ optional description) ----
       let videoPart: Part;
       if (input.file) {
         try {
@@ -335,7 +335,7 @@ export async function POST(request: Request) {
         deadlineMs: VIDEO_DEADLINE_MS,
       });
     } else {
-      // ---- דף אינטרנט או טקסט ----
+      // ---- Web page or text ----
       let source: string;
       if (input.kind === "url") {
         const check = validateImportUrl(input.url);
@@ -380,7 +380,7 @@ export async function POST(request: Request) {
       parsed = JSON.parse(result.text.replace(/```json|```/g, "").trim());
     } catch (e) {
       console.error("import: JSON.parse נכשל:", e);
-      await refund(); // התשובה מה-AI לא הייתה JSON תקין
+      await refund(); // the AI response was not valid JSON
     }
 
     if (parsed && parsed.is_recipe === false) {
@@ -401,7 +401,7 @@ export async function POST(request: Request) {
     console.error("import route error:", error);
     return NextResponse.json({ error: "שגיאה בשרת. בדקי את הטרמינל." }, { status: 500 });
   } finally {
-    // הסרטון שהועלה נמחק מ-Google מיד אחרי השימוש, גם אם משהו נכשל
+    // The uploaded video is deleted from Google right after use, even if something fails
     if (uploadedName) await deleteUploadedFile(uploadedName);
   }
 }

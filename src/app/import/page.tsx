@@ -1,5 +1,5 @@
-// src/app/import/page.tsx  ->  הכתובת: /import
-// ייבוא מתכון מקישור, מטקסט או מסרטון: מזינים, רואים תצוגה מקדימה שאפשר לתקן, ורק אז שומרים לספר.
+// src/app/import/page.tsx -> URL: /import
+// Recipe import from a link, text or video: enter it, see an editable preview, and only then save to the recipe book.
 "use client";
 
 import { useEffect, useState } from "react";
@@ -26,7 +26,7 @@ const METHOD_NOTE: Record<string, string> = {
   mock: "מצב דוגמה (USE_MOCK): זה מתכון קבוע ולא מה שהזנת.",
 };
 
-// אתרים שלא ניתן לקרוא מהם סרטון לפי קישור. מפנים אותם להעלאת הסרטון.
+// Sites whose videos cannot be read from a link. These are redirected to the video tab.
 const SOCIAL_HOSTS = ["tiktok.com", "instagram.com", "facebook.com", "fb.watch", "fb.com", "vm.tiktok.com"];
 function isSocialLink(raw: string): boolean {
   try {
@@ -44,7 +44,7 @@ export default function ImportRecipe() {
   const [source, setSource] = useState<Source>("url");
   const [url, setUrl] = useState("");
   const [text, setText] = useState("");
-  // לשונית סרטון: שדה קישור אחד (יוטיוב מנותח ונשמר כמקור, קישור אחר רק נשמר כמקור) ותיאור. העלאת קובץ סרטון קיימת בענף video-upload
+  // Video tab: a single link field (a YouTube link is analyzed and saved as the source, any other link is only saved as the source) and a description. Uploading a video file exists on the video-upload branch
   const [youtube, setYoutube] = useState("");
   const [description, setDescription] = useState("");
   const [hint, setHint] = useState("");
@@ -62,7 +62,7 @@ export default function ImportRecipe() {
   const [folders, setFolders] = useState<Folder[]>([]);
   const [folderId, setFolderId] = useState("");
 
-  // המזווה (לסימון "בבית / חסר") והתיקיות (לבחירה בשמירה). אם משהו נכשל, פשוט לא מציגים אותו.
+  // The pantry (for the "at home / missing" marks) and the folders (to choose from when saving). If something fails, it is simply not shown.
   useEffect(() => {
     (async () => {
       const pan = await inScope(supabase.from("pantry_items").select("item_name"));
@@ -72,8 +72,8 @@ export default function ImportRecipe() {
     })();
   }, []);
 
-  // /import?url=... ו-/import?text=... ממלאים את השדות (בשביל שיתוף, בהמשך). לא מריצים ייבוא אוטומטית:
-  // ייבוא עולה מכסת AI, ולכן קישור לא אמור להפעיל אותו בלי שהמשתמשת לוחצת.
+  // /import?url=... and /import?text=... fill in the fields (for sharing, later on). The import is not run automatically:
+  // An import costs AI quota, so a link must not trigger it without the user clicking.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const qUrl = (params.get("url") ?? "").trim().slice(0, 2000);
@@ -107,7 +107,7 @@ export default function ImportRecipe() {
     setError("");
     setSavedMsg("");
 
-    // קישור לרשת חברתית בלשונית הקישור: מפנים ללשונית הסרטון במקום לנסות לקרוא דף שאי אפשר לקרוא
+    // A social network link in the link tab: redirect to the video tab instead of trying to read a page that cannot be read
     if (source === "url" && isSocialLink(url)) {
       setSource("video");
       setYoutube(url.trim());
@@ -133,13 +133,13 @@ export default function ImportRecipe() {
     try {
       let init: RequestInit;
       if (source === "video" && isYoutube) {
-        // קישור ליוטיוב (ותיאור אופציונלי). את ה-Content-Type הדפדפן קובע לבד.
+        // A YouTube link (and an optional description). The browser sets the Content-Type on its own.
         const form = new FormData();
         form.append("youtube", youtube.trim());
         if (description.trim()) form.append("text", description.trim());
         init = { method: "POST", body: form, signal: AbortSignal.timeout(210000) };
       } else {
-        // קישור לדף, טקסט, או סרטון בלי קישור יוטיוב (אז התיאור הוא הטקסט)
+        // A page link, text, or a video without a YouTube link (the description is then the text)
         const payload = source === "url" ? { url: url.trim() } : { text: (source === "video" ? description : text).trim() };
         init = {
           method: "POST",
@@ -155,7 +155,7 @@ export default function ImportRecipe() {
       if (data.recipe) {
         setDraft(data.recipe as Recipe);
         setNotes(Array.isArray(data.notes) ? data.notes : []);
-        // קישור מקור: מה שהמשתמשת הזינה (אם זה http/https), אחרת מה שהשרת זיהה
+        // Source link: what the user entered (if it is http/https), otherwise what the server detected
         setSourceUrl(source === "video" && youtube.trim() && isHttpUrl(youtube.trim()) ? youtube.trim() : data.source ?? null);
         setMethod(data.method ?? "");
       } else {
@@ -189,7 +189,7 @@ export default function ImportRecipe() {
         cuisine: draft.cuisine.trim(),
         difficulty: draft.difficulty,
         prep_minutes: draft.prep_minutes,
-        // have נשמר לפי המזווה של עכשיו. ספר המתכונים בודק מחדש בכל טעינה.
+        // "have" is saved according to the current pantry. The recipe book re-checks on every load.
         ingredients: ingredients.map((i) => ({ name: i.name.trim(), amount: i.amount.trim(), have: haveIngredient(i.name, pantry, basics) })),
         steps,
         folder_id: folderId || null,

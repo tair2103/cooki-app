@@ -1,5 +1,5 @@
-// src/app/recipes/page.tsx  ->  הכתובת: /recipes
-// ספר המתכונים: חיפוש תוך כדי הקלדה, תיקיות, וגרירת מתכון לתיקייה.
+// src/app/recipes/page.tsx -> URL: /recipes
+// The recipe book: search as you type, folders, and dragging a recipe into a folder.
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -16,8 +16,8 @@ import { useBasics } from "@/lib/useBasics";
 import { addMissingToShopping } from "@/lib/shopping";
 import { countByFolder, filterRecipes, type FolderFilter } from "@/lib/recipeSearch";
 
-// מתכון כפי שהוא שמור בטבלה: אותם שדות + id, תאריך שמירה ותיקייה
-// meal_type הוא העמודה הישנה: מתכונים ששמרנו לפני שלב 17 עדיין משתמשים בה
+// A recipe as stored in the table: the same fields plus id, save date and folder
+// meal_type is the old column: recipes saved before step 17 still use it
 type SavedRecipe = Recipe & { id: string; created_at: string; meal_type?: string | null; folder_id?: string | null; source_url?: string | null };
 type Folder = { id: string; name: string };
 
@@ -35,10 +35,10 @@ export default function RecipeBook() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
   const [folderMsg, setFolderMsg] = useState("");
-  // שמות הפריטים במזווה, לבדיקה "מה יש בבית". null = לא נטען (אז לא מציגים בדיקה)
+  // Pantry item names, for the "what is at home" check. null = not loaded (so no check is shown)
   const [pantry, setPantry] = useState<PantryAmount[] | null>(null);
   const { basics, loaded: basicsLoaded } = useBasics();
-  // הודעת "הוסף חסרים" לכל מתכון
+  // The "add missing" message for each recipe
   const [shopMsgs, setShopMsgs] = useState<Record<string, string>>({});
   // Recipes whose "add missing to shopping list" is running. The ref blocks a second click instantly
   // (state updates after render), the state only drives the button label.
@@ -47,12 +47,12 @@ export default function RecipeBook() {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<FolderFilter>("all");
   const [expanded, setExpanded] = useState<string[]>([]);
-  // תיקייה חדשה / שינוי שם
+  // new folder / rename
   const [newName, setNewName] = useState("");
   const [showNew, setShowNew] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState("");
-  // גרירה: איזה מתכון נגרר, ומעל איזו תיקייה הוא עכשיו
+  // Dragging: which recipe is being dragged, and which folder it is over now
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
 
@@ -78,7 +78,7 @@ export default function RecipeBook() {
       setFolderMsg("");
     }
 
-    // המזווה הנוכחי. הסימון שנשמר יחד עם המתכון ישן, אז בודקים מחדש מול מה שיש עכשיו.
+    // The current pantry. The marker saved with the recipe is stale, so we re-check against what exists now.
     const pan = await inScope(supabase.from("pantry_items").select("item_name, quantity"));
     if (pan.error) {
       console.error("Supabase pantry select error:", pan.error);
@@ -88,7 +88,7 @@ export default function RecipeBook() {
     setIsLoading(false);
   }
 
-  // מצרך שחסר חלקית נכנס לרשימה רק בכמות החסרה (toShoppingRecipe)
+  // A partially missing ingredient goes on the list with only the missing amount (toShoppingRecipe)
   async function addMissing(recipe: SavedRecipe, assessed: Assessment[]) {
     if (addingRef.current.has(recipe.id)) return; // already running: ignore extra clicks
     addingRef.current.add(recipe.id);
@@ -115,7 +115,7 @@ export default function RecipeBook() {
   }
 
   async function deleteRecipe(id: string) {
-    // שואלים לפני שמוחקים, כדי שלא יימחק בטעות
+    // Ask before deleting, so nothing is deleted by mistake
     if (!window.confirm("למחוק את המתכון?")) return;
 
     const { error } = await supabase.from("recipes").delete().eq("id", id);
@@ -127,7 +127,7 @@ export default function RecipeBook() {
     setRecipes((prev) => prev.filter((r) => r.id !== id));
   }
 
-  // ---- תיקיות ----
+  // ---- Folders ----
   async function createFolder(e: React.FormEvent) {
     e.preventDefault();
     const name = newName.trim();
@@ -182,7 +182,7 @@ export default function RecipeBook() {
       setFolderMsg("מחיקת התיקייה נכשלה.");
       return;
     }
-    // בבסיס הנתונים המתכונים כבר חזרו ל"ללא תיקייה" (on delete set null). כאן מעדכנים את התצוגה.
+    // In the database the recipes already went back to "no folder" (on delete set null). Here we update the view.
     setRecipes((prev) => prev.map((r) => (r.folder_id === folder.id ? { ...r, folder_id: null } : r)));
     setFolders((prev) => prev.filter((f) => f.id !== folder.id));
     setSelected("all");
@@ -194,7 +194,7 @@ export default function RecipeBook() {
     const current = recipes.find((r) => r.id === id);
     if (!current || (current.folder_id ?? null) === folderId) return;
 
-    // מעדכנים את המסך מיד, ומחזירים אם השמירה נכשלה
+    // Update the screen immediately, and roll back if saving failed
     setRecipes((prev) => prev.map((r) => (r.id === id ? { ...r, folder_id: folderId } : r)));
     const { error } = await supabase.from("recipes").update({ folder_id: folderId }).eq("id", id);
     if (error) {
@@ -208,11 +208,11 @@ export default function RecipeBook() {
     setExpanded((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }
 
-  // ---- גרירה: כל תיקייה (ו"ללא תיקייה") היא יעד לשחרור ----
+  // ---- Dragging: every folder (and "no folder") is a drop target ----
   function dropProps(targetKey: string, folderId: string | null) {
     return {
       onDragOver: (e: React.DragEvent) => {
-        e.preventDefault(); // בלי זה הדפדפן לא מאפשר לשחרר
+        e.preventDefault(); // without this the browser does not allow dropping
         setDropTarget(targetKey);
       },
       onDragLeave: () => setDropTarget((t) => (t === targetKey ? null : t)),
@@ -229,7 +229,7 @@ export default function RecipeBook() {
   const folderIds = folders.map((f) => f.id);
   const counts = countByFolder(recipes, folderIds);
   const selectedFolder = folders.find((f) => f.id === selected);
-  // תיקייה שנבחרה ונעלמה (למשל נמחקה במקום אחר) חוזרת ל"הכל"
+  // A selected folder that disappeared (for example deleted elsewhere) falls back to "all"
   const effective: FolderFilter = selected !== "all" && selected !== "none" && !selectedFolder ? "all" : selected;
   const visible = filterRecipes(recipes, query, effective);
   const searching = query.trim().length > 0;
@@ -363,7 +363,7 @@ export default function RecipeBook() {
 
       {visible.map((stored) => {
         const recipe = stored;
-        // בדיקה מול המזווה העדכני, כולל כמויות. null = המזווה לא נטען, ואז לא מציגים בדיקה.
+        // Check against the current pantry, including quantities. null = the pantry was not loaded, so no check is shown.
         const assessed = pantry && basicsLoaded ? assessRecipe(recipe, pantry, basics) : null;
         const missingCount = assessed ? countMissing(assessed) : 0;
         const isOpen = expanded.includes(recipe.id);

@@ -1,6 +1,6 @@
 // src/app/api/categorize/route.ts
-// מסווג מצרכים שהמילון לא הכיר, בעזרת Gemini.
-// מחזיר תמיד 200: כשל כאן לא אמור לעצור הוספה לרשימת הקניות.
+// Categorizes items the dictionary did not recognize, using Gemini.
+// Always returns 200: a failure here must not block adding to the shopping list.
 import { GoogleGenAI, Type } from "@google/genai";
 import { NextResponse } from "next/server";
 import { authenticate, enforceQuota, refundQuota } from "@/lib/serverAuth";
@@ -9,7 +9,7 @@ import { CATEGORY_NAMES, OTHER } from "@/lib/categories";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
-// מודל קטן וזול קודם: סיווג מצרך לא דורש מודל חזק, וכך שומרים מכסה לג'נרוט מתכונים
+// Small, cheap model first: categorizing an item does not need a strong model, which also saves quota for recipe generation
 const MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash"];
 const ATTEMPT_TIMEOUT_MS = 12000;
 const MAX_NAMES = 30;
@@ -46,7 +46,7 @@ async function tryModel(model: string, prompt: string) {
 }
 
 export async function POST(request: Request) {
-  let refund: (() => Promise<void>) | null = null; // מחזיר מכסה אם הסיווג נכשל בגלל ה-AI
+  let refund: (() => Promise<void>) | null = null; // Refunds the quota if categorization failed because of the AI
   try {
     const auth = await authenticate(request);
     if (!auth.ok) return auth.response;
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
 
     const body = await request.json();
 
-    // אימות: רק מערך של מחרוזות קצרות, ומספר מוגבל
+    // Validation: only an array of short strings, with a limited count
     const names: string[] = Array.isArray(body?.names)
       ? body.names
           .filter((n: unknown): n is string => typeof n === "string" && n.trim().length > 0)
@@ -96,7 +96,7 @@ ${names.map((n) => `- ${n}`).join("\n")}`;
 
         const categories: Record<string, string> = {};
         list.forEach((row: any, i: number) => {
-          // התאמה לפי שם. אם המודל שינה את השם והאורך זהה, לפי המקום ברשימה.
+          // Match by name. If the model changed the name and the length is the same, match by position in the list.
           const name =
             names.includes(row?.name) ? row.name : list.length === names.length ? names[i] : null;
           if (name && CATEGORY_NAMES.includes(row?.category)) categories[name] = row.category;
@@ -109,7 +109,7 @@ ${names.map((n) => `- ${n}`).join("\n")}`;
       }
     }
 
-    await refund(); // כל המודלים נכשלו
+    await refund(); // all models failed
     return NextResponse.json({ categories: {} });
   } catch (error: any) {
     await refund?.();
