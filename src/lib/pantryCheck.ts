@@ -1,16 +1,17 @@
-// בדיקת מתכונים מול המזווה האמיתי, בקוד ולא לפי מה שה-AI טוען.
-// ה-AI מציע מתכונים, אבל השרת קובע לכל מצרך אם הוא באמת במזווה (או מצרך בסיס).
+// src/lib/pantryCheck.ts
+// Checks recipes against the real pantry, in code and not by what the AI claims.
+// The AI suggests recipes, but the server decides for each ingredient whether it is really in the pantry (or a basic ingredient).
 import type { Recipe } from "@/lib/types";
 import { DEFAULT_BASICS, type Basic } from "@/lib/basics";
 
-// מצרכי הבסיס (מה שמניחים שיש בבית) לכל משתמשת: lib/basics.ts. כאן משתמשים בהם רק לבדיקה.
+// The basic ingredients (assumed to be at home) are per user: lib/basics.ts. Here they are only used for the check.
 export type { Basic };
-export const BASIC_INGREDIENTS = DEFAULT_BASICS; // שם ישן, למי שעדיין מייבא אותו
+export const BASIC_INGREDIENTS = DEFAULT_BASICS; // legacy name, for anyone still importing it
 
-// ---- נרמול שמות בעברית ----
+// ---- Normalizing Hebrew names ----
 
-// מקצר סיומות ריבוי ונקבה, כך ש"ביצים" ו"ביצה" נראים אותו דבר,
-// וגם "עגבניות" ו"עגבניה". לא מקצרים אם נשארות פחות משלוש אותיות.
+// Strips plural and feminine endings so that "ביצים" and "ביצה" look the same,
+// and also "עגבניות" and "עגבניה". Nothing is stripped if fewer than three letters would remain.
 function stem(word: string): string {
   for (const suffix of ["ות", "ים", "ה"]) {
     if (word.endsWith(suffix) && word.length - suffix.length >= 3) {
@@ -22,7 +23,7 @@ function stem(word: string): string {
 
 export function tokens(text: string): string[] {
   return text
-    .replace(/[֑-ׇ]/g, "") // ניקוד וטעמים
+    .replace(/[֑-ׇ]/g, "") // niqqud and cantillation marks
     .toLowerCase()
     .replace(/[^א-תa-z0-9]+/g, " ")
     .trim()
@@ -34,16 +35,16 @@ export function tokens(text: string): string[] {
 const isSubset = (small: string[], big: string[]) =>
   small.length > 0 && small.every((t) => big.includes(t));
 
-// שני שמות הם אותו מצרך אם קבוצות המילים שלהם זהות (אחרי קיצור ריבוי):
-// "ביצה" = "ביצים", אבל "שמן" ≠ "שמן זית". משמש לאיחוד פריטים כפולים.
+// Two names are the same ingredient if their word sets are identical (after stripping plurals):
+// "ביצה" = "ביצים", but "שמן" differs from "שמן זית". Used to merge duplicate items.
 export function sameName(a: string, b: string): boolean {
   const ta = tokens(a);
   const tb = tokens(b);
   return ta.length > 0 && ta.length === tb.length && isSubset(ta, tb);
 }
 
-// המצרך במתכון מתאים לפריט במזווה אם המילים של אחד מהם כלולות בשני.
-// "עגבניות שרי" מתאים ל"עגבניות", ו"שמן זית" מתאים ל"שמן".
+// A recipe ingredient matches a pantry item if the words of one of them are contained in the other.
+// "עגבניות שרי" matches "עגבניות", and "שמן זית" matches "שמן".
 function inPantry(ingredient: string[], pantry: string[][]): boolean {
   return pantry.some((p) => isSubset(p, ingredient) || isSubset(ingredient, p));
 }
@@ -57,34 +58,34 @@ function isBasic(ingredient: string[], basics: Basic[]): boolean {
   });
 }
 
-// האם פריט במזווה הוא המצרך הזה (אותו כלל התאמה כמו ב-haveIngredient, אבל לפריט בודד).
-// משמש לבדיקת כמויות: צריך לדעת אילו שורות במזווה שייכות למצרך.
+// Whether a pantry item is this ingredient (same matching rule as haveIngredient, but for a single item).
+// Used by the quantity check: we need to know which pantry rows belong to the ingredient.
 export function pantryItemMatches(ingredientName: string, pantryName: string): boolean {
   const t = tokens(ingredientName);
   const p = tokens(pantryName);
   return t.length > 0 && p.length > 0 && (isSubset(p, t) || isSubset(t, p));
 }
 
-// רשימת מילים לכל פריט במזווה, מוכנה לבדיקות
+// A word list for each pantry item, ready for the checks
 export const pantryTokens = (names: string[]) => names.map(tokens).filter((t) => t.length > 0);
 
-// האם מצרך נמצא בבית: במזווה, או שהוא מצרך בסיס. הכלל היחיד לכל האפליקציה
-// (גם ביצירת מתכונים וגם בספר המתכונים).
+// Whether an ingredient is at home: in the pantry, or a basic ingredient. The single rule for the whole app
+// (both in recipe generation and in the recipe book).
 export function haveIngredient(name: string, pantry: string[][], basics: Basic[] = DEFAULT_BASICS): boolean {
   const t = tokens(name);
   return t.length > 0 && (inPantry(t, pantry) || isBasic(t, basics));
 }
 
-// המצרך "בבית" רק בזכות רשימת הבסיס (לא במזווה). משמש לתווית "בסיס" במתכון.
+// The ingredient is "at home" only because of the basics list (not in the pantry). Used for the "basic" label on a recipe.
 export function isBasicOnly(name: string, pantryNames: string[], basics: Basic[]): boolean {
   const t = tokens(name);
   if (t.length === 0) return false;
   return !inPantry(t, pantryTokens(pantryNames)) && isBasic(t, basics);
 }
 
-const MAX_MISSING_WITH_SHOPPING = 3; // תואם לפרומפט: עד 3 מצרכים חסרים למתכון
+const MAX_MISSING_WITH_SHOPPING = 3; // matches the prompt: at most 3 missing ingredients per recipe
 
-// עובר על כל המתכונים: קובע have לכל מצרך לפי המזווה, ומוסיף אזהרות.
+// Goes over all recipes: sets have for each ingredient according to the pantry, and adds warnings.
 export function verifyRecipes(
   recipes: Recipe[],
   pantryNames: string[],

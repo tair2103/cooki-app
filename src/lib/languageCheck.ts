@@ -1,7 +1,8 @@
-// ה-AI לפעמים "מחליק" למילה בשפה אחרת (למשל ערבית) באמצע משפט בעברית.
-// הקוד בודק את התשובה: כתב שאינו עברית, אנגלית (לשמות מותגים) או סימנים נפסל.
+// src/lib/languageCheck.ts
+// The AI sometimes slips into another language (for example Arabic) in the middle of a Hebrew sentence.
+// The code checks the answer: any script other than Hebrew, English (for brand names) or symbols is rejected.
 
-// ערבית, קירילית, סינית/יפנית/קוריאנית, תאית, דוואנגרית, ארמנית, גאורגית.
+// Arabic, Cyrillic, Chinese/Japanese/Korean, Thai, Devanagari, Armenian, Georgian.
 const FOREIGN_SCRIPT =
   /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿Ѐ-ԯ԰-֏Ⴀ-ჿऀ-ॿ฀-๿぀-ヿ㐀-䶿一-鿿가-힯]/;
 
@@ -16,7 +17,7 @@ type TextRecipe = {
   steps?: unknown;
 };
 
-// בודק את כל הטקסטים של מתכון אחד.
+// Checks all the text fields of a single recipe.
 export function recipeHasForeignScript(recipe: TextRecipe): boolean {
   const texts: string[] = [];
   if (typeof recipe.title === "string") texts.push(recipe.title);

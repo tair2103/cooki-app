@@ -1,12 +1,13 @@
-// מוצרי בסיס: מה מניחים שיש בבית גם אם הוא לא במזווה. לכל משתמשת רשימה משלה.
-// לוגיקה טהורה (בלי DB), כדי שאפשר יהיה לבדוק אותה.
+// src/lib/basics.ts
+// Basic ingredients: what we assume is at home even if it is not in the pantry. Each user has their own list.
+// Pure logic (no DB), so it is easy to test.
 
-// exact = רק התאמה מדויקת. למשל "פלפל" לבדו הוא פלפל שחור,
-// אבל "פלפל אדום" הוא ירק שצריך להיות במזווה.
+// exact = exact match only. For example plain "פלפל" means black pepper,
+// but "פלפל אדום" is a vegetable that must be in the pantry.
 export type Basic = { name: string; exact?: boolean };
 
 export const DEFAULT_BASICS: Basic[] = [
-  { name: "מלח", exact: true },
+  { name: "מלח" },
   { name: "פלפל שחור" },
   { name: "פלפל", exact: true },
   { name: "מים" },
@@ -16,7 +17,7 @@ export const DEFAULT_BASICS: Basic[] = [
 export const MAX_BASICS = 60;
 export const MAX_BASIC_NAME = 40;
 
-// מנקה שם: בלי תווי בקרה, רווחים כפולים או שורות חדשות (השם נכנס גם לפרומפט של ה-AI).
+// Cleans a name: no control characters, double spaces or newlines (the name also goes into the AI prompt).
 export function cleanBasicName(input: string): string {
   return input
     .replace(/[\u0000-\u001F\u007F-\u009F‎‏‪-‮]/g, " ")
@@ -26,8 +27,8 @@ export function cleanBasicName(input: string): string {
 
 const keyOf = (b: Basic) => `${cleanBasicName(b.name).toLowerCase()}|${b.exact ? 1 : 0}`;
 
-// מקבל נתון לא מהימן (מבסיס הנתונים או מהדפדפן) ומחזיר רשימה תקינה.
-// null = זה לא מערך בכלל (ואז משתמשים בברירת המחדל). מערך ריק הוא תקין: "אין לי מוצרי בסיס".
+// Takes untrusted data (from the database or the browser) and returns a valid list.
+// null = not an array at all (the default list is used then). An empty array is valid: "I have no basics".
 export function normalizeBasics(input: unknown): Basic[] | null {
   if (!Array.isArray(input)) return null;
   const out: Basic[] = [];

@@ -1,4 +1,5 @@
-// הוספת המצרכים החסרים של מתכון לרשימת הקניות (הכללים ב-shoppingPlan.ts).
+// src/lib/shopping.ts
+// Adds a recipe's missing ingredients to the shopping list (the rules are in shoppingPlan.ts).
 import { supabase } from "@/lib/supabase";
 import { dbErrorMessage, takeDbMessage } from "@/lib/dbErrors";
 import { inScope, withSpace } from "@/lib/spaceScope";
@@ -12,7 +13,7 @@ export async function addMissingToShopping(recipe: Recipe): Promise<AddResult> {
   const missing = recipe.ingredients.filter((i) => !i.have);
   if (missing.length === 0) return { added: 0, merged: 0, skipped: 0, error: null };
 
-  // מה שכבר ברשימה ועוד לא נקנה. פריט שנקנה כבר לא נחשב.
+  // What is already on the list and not bought yet. A bought item no longer counts.
   const { data: existing, error: selectError } = await inScope(
     supabase.from("shopping_items").select("id, name, amount, recipe_title").eq("is_checked", false)
   );
@@ -36,7 +37,7 @@ export async function addMissingToShopping(recipe: Recipe): Promise<AddResult> {
   }
 
   if (plan.inserts.length > 0) {
-    // מילון קודם, ו-AI רק למצרכים שהמילון לא הכיר
+    // dictionary first, and the AI only for items the dictionary did not recognize
     const categories = await categorizeMany(plan.inserts.map((i) => i.name));
 
     const { error } = await supabase.from("shopping_items").insert(

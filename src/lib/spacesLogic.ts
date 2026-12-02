@@ -1,7 +1,8 @@
-// לוגיקה טהורה למרחבים משותפים: בדיקות קלט והודעות שגיאה בעברית (בלשון ניטרלית).
+// src/lib/spacesLogic.ts
+// Pure logic for shared spaces: input validation and Hebrew error messages (in gender-neutral wording).
 
 export const MAX_SPACE_NAME = 40;
-export const PERSONAL = "personal"; // ערך הבורר עבור "האישי שלי"
+export const PERSONAL = "personal"; // selector value for "personal"
 
 export type Space = { id: string; name: string; created_by: string };
 export type Member = { id: string; email: string; role: "owner" | "member" };
@@ -26,7 +27,7 @@ export function validateInviteEmail(raw: string): { email: string; error: string
   return { email, error: null };
 }
 
-// סיבות שהפונקציות בבסיס הנתונים מחזירות (reason) או שגיאות (message), בעברית ובניסוח ניטרלי
+// Reasons returned by the database functions (reason) or errors (message), in Hebrew with neutral wording
 const REASONS: Record<string, string> = {
   not_signed_in: "צריך להתחבר מחדש.",
   not_member: "אין לך גישה למרחב הזה.",
@@ -54,7 +55,7 @@ export function mapSpaceError(reasonOrMessage: string | null | undefined): strin
   return "משהו השתבש. אפשר לנסות שוב.";
 }
 
-// הבחירה השמורה חייבת להיות מרחב שעדיין קיים; אחרת חוזרים ל"אישי"
+// The saved choice must be a space that still exists; otherwise fall back to "personal"
 export function resolveActive(saved: string | null, spaces: Space[]): string {
   if (saved && saved !== PERSONAL && spaces.some((s) => s.id === saved)) return saved;
   return PERSONAL;

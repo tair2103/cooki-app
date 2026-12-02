@@ -1,5 +1,6 @@
-// העתקה (לא העברה) בין "האישי שלי" למרחבים משותפים, ובין מרחבים. המקור נשאר כמו שהוא.
-// יעד null = "האישי שלי".
+// src/lib/copyToSpace.ts
+// Copy (not move) between "personal" and shared spaces, and between shared spaces. The source stays untouched.
+// A null target means "personal".
 import { supabase } from "@/lib/supabase";
 import { inScope } from "@/lib/spaceScope";
 import { dbErrorMessage } from "@/lib/dbErrors";
@@ -7,13 +8,13 @@ import { planMerge } from "@/lib/mergeItems";
 
 export type CopyResult = { ok: boolean; message: string };
 
-// סינון שאילתה ליעד שנבחר (שונה מההיקף הנוכחי)
+// Scopes a query to the chosen target (which differs from the current scope)
 function inDest<T>(query: T, dest: string | null): T {
   const q = query as unknown as { eq(c: string, v: string): T; is(c: string, v: null): T };
   return dest ? q.eq("space_id", dest) : q.is("space_id", null);
 }
 
-// שדות שלא מועתקים: הם שייכים לשורה המקורית או למרחב/תיקייה שלה (תיקיות קיימות רק בתוך מרחב אחד)
+// Fields that are not copied: they belong to the original row or to its space/folder (folders exist within a single space only)
 const RECIPE_SKIP = ["id", "created_at", "user_id", "space_id", "folder_id"];
 
 export async function copyRecipe(recipe: Record<string, unknown>, dest: string | null): Promise<CopyResult> {
@@ -35,7 +36,7 @@ export async function copyRecipe(recipe: Record<string, unknown>, dest: string |
 
 type PantryRow = { id?: string; item_name: string; quantity: string | null; location: string | null };
 
-// מזווה: כל הפריטים של ההיקף הנוכחי. פריט שקיים ביעד באותו מיקום מתאחד בכמות, אחרת נוסף.
+// Pantry: all items in the current scope. An item that already exists at the target in the same location is merged by quantity, otherwise it is added.
 export async function copyPantry(dest: string | null): Promise<CopyResult> {
   const src = await inScope(supabase.from("pantry_items").select("item_name, quantity, location"));
   if (src.error) return { ok: false, message: "ההעתקה נכשלה. אפשר לנסות שוב." };
@@ -76,7 +77,7 @@ export async function copyPantry(dest: string | null): Promise<CopyResult> {
 
 type ShopRow = { id?: string; name: string; amount: string | null; category: string | null };
 
-// רשימת קניות: הפריטים שעוד לא סומנו. אותו עיקרון איחוד.
+// Shopping list: items that are not checked yet. Same merge principle.
 export async function copyShopping(dest: string | null): Promise<CopyResult> {
   const src = await inScope(supabase.from("shopping_items").select("name, amount, category").eq("is_checked", false));
   if (src.error) return { ok: false, message: "ההעתקה נכשלה. אפשר לנסות שוב." };

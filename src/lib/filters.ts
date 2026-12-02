@@ -1,10 +1,11 @@
-// כל הפילטרים של הג'נרוט במקום אחד.
-// העמוד משתמש ברשימות כדי לצייר את תיבות הבחירה,
-// והשרת משתמש באותן רשימות כדי לוודא שהערכים שהגיעו תקינים.
+// src/lib/filters.ts
+// All recipe-generation filters in one place.
+// The page uses these lists to render the selection boxes,
+// and the server uses the same lists to verify the incoming values.
 
 export type Option = { value: string; label: string };
 
-export const ANY = "any"; // "לא משנה"
+export const ANY = "any"; // "doesn't matter"
 
 export const DISH_TYPES: Option[] = [
   { value: ANY, label: "לא משנה" },
@@ -13,7 +14,7 @@ export const DISH_TYPES: Option[] = [
   { value: "קינוח", label: "קינוח" },
 ];
 
-// רלוונטי רק כשסוג המנה הוא "ארוחה"
+// relevant only when the dish type is "meal"
 export const MEAL_TIMES: Option[] = [
   { value: ANY, label: "לא משנה" },
   { value: "בוקר", label: "בוקר" },
@@ -28,7 +29,7 @@ export const DIFFICULTIES: Option[] = [
   { value: "מורכב", label: "מורכב" },
 ];
 
-// זמן הכנה מקסימלי בדקות
+// maximum preparation time in minutes
 export const MAX_MINUTES: Option[] = [
   { value: ANY, label: "לא משנה" },
   { value: "15", label: "עד 15 דקות" },
@@ -36,7 +37,7 @@ export const MAX_MINUTES: Option[] = [
   { value: "60", label: "עד שעה" },
 ];
 
-// מורכבות = מספר שלבי ההכנה
+// complexity = number of preparation steps
 export const COMPLEXITIES: Option[] = [
   { value: ANY, label: "לא משנה" },
   { value: "few", label: "מעט שלבים (עד 5)" },
@@ -79,20 +80,20 @@ export const DEFAULT_FILTERS: Filters = {
   cuisine: ANY,
 };
 
-// בודק שהערך נמצא ברשימה המותרת. אחרת מחזיר ערך ברירת מחדל.
+// Checks that the value is in the allowed list, otherwise returns the default.
 function pick(options: Option[], value: unknown, fallback: string): string {
   return typeof value === "string" && options.some((o) => o.value === value)
     ? value
     : fallback;
 }
 
-// השרת קורא לפונקציה הזו על מה שהגיע מהדפדפן,
-// כדי שלא יגיע לפרומפט טקסט שלא אנחנו כתבנו.
+// The server calls this on whatever arrived from the browser,
+// so that text we did not write never reaches the prompt.
 export function normalizeFilters(raw: any): Filters {
   const dishType = pick(DISH_TYPES, raw?.dishType, ANY);
   return {
     dishType,
-    // זמן ביום נשמר רק אם סוג המנה הוא ארוחה
+    // meal time is kept only if the dish type is a meal
     mealTime: dishType === "ארוחה" ? pick(MEAL_TIMES, raw?.mealTime, ANY) : ANY,
     difficulty: pick(DIFFICULTIES, raw?.difficulty, ANY),
     maxMinutes: pick(MAX_MINUTES, raw?.maxMinutes, ANY),

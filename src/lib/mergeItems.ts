@@ -1,8 +1,9 @@
-// הוספת פריטים לרשימה קיימת (מזווה או קניות): פריט שכבר קיים מתעדכן
-// באיחוד הכמויות, ופריט חדש נוסף. הלוגיקה כאן היא טהורה, בלי DB.
+// src/lib/mergeItems.ts
+// Adds items to an existing list (pantry or shopping): an item that already exists is updated
+// by merging quantities, and a new item is added. The logic here is pure, with no DB.
 //
-// matchGroup = true (במזווה): פריטים מתאחדים רק אם גם השם וגם הקבוצה (המיקום) זהים.
-// "ביצים במקרר" ו"ביצים בארון" נשארים שני פריטים נפרדים.
+// matchGroup = true (pantry): items merge only if both the name and the group (location) match.
+// "eggs in the fridge" and "eggs in the cupboard" stay two separate items.
 import { sameName } from "@/lib/pantryCheck";
 import { mergeQuantities } from "@/lib/quantity";
 
@@ -15,7 +16,7 @@ export type MergePlan = {
 
 const groupKey = (g?: string | null) => (g ?? "").trim();
 
-// הפריט הקיים שמתאים לשם (לפי שורש המילים: "ביצה" = "ביצים"), ואם נתנו group, גם באותה קבוצה
+// The existing item matching the name (by word stem: "ביצה" = "ביצים"), and in the same group if a group was given
 export function findMatch<T extends { name: string; group?: string | null }>(
   list: T[],
   name: string,
@@ -46,7 +47,7 @@ export function planMerge(
       continue;
     }
 
-    // אותו פריט מופיע פעמיים בבקשה עצמה
+    // the same item appears twice in the request itself
     const duplicate = findMatch(inserts, name, group);
     if (duplicate) {
       duplicate.amount = mergeQuantities(duplicate.amount, item.amount);

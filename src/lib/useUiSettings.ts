@@ -1,4 +1,5 @@
-// "ready" נהיה true אחרי שהעדפות התצוגה נטענו. רכיבים טוענים את ההעדפות שלהם רק אז.
+// src/lib/useUiSettings.ts
+// "ready" becomes true once the display preferences are loaded. Components read their preferences only then.
 "use client";
 
 import { useEffect, useState } from "react";

@@ -1,13 +1,14 @@
-// זיכרון זמני של עמוד הבית: המתכונים שהופקו, מה כבר נשמר, והפילטרים שנבחרו.
-// נשמר בדפדפן (localStorage), כך שמעבר לעמוד אחר וחזרה, או רענון, לא מוחקים אותם.
-// הם נמחקים רק בלחיצה על "נקה מתכונים", או כשמפיקים ג'נרוט חדש.
+// src/lib/homeMemory.ts
+// Temporary memory of the home page: generated recipes, which ones were saved, and the selected filters.
+// Kept in the browser (localStorage), so navigating away and back, or refreshing, does not erase them.
+// They are cleared only by "clear recipes" or when a new batch is generated.
 import type { Recipe } from "@/lib/types";
 import { DEFAULT_FILTERS, normalizeFilters, type Filters } from "@/lib/filters";
 
 import { currentSpaceId } from "@/lib/spaceScope";
 
 const BASE_KEY = "cooki_home_state";
-// לכל מרחב זיכרון נפרד: מתכונים שהופקו מהמזווה של מרחב אחד לא יופיעו במרחב אחר. "אישי" שומר את המפתח הישן.
+// Each space has its own memory: recipes generated from one space's pantry never show up in another. "Personal" keeps the old key.
 const key = () => (currentSpaceId() ? `${BASE_KEY}_${currentSpaceId()}` : BASE_KEY);
 
 export type HomeState = {
@@ -17,7 +18,7 @@ export type HomeState = {
   filters: Filters;
 };
 
-// בדיקת מבנה בסיסית, כדי שמידע ישן או שבור לא יקריס את העמוד
+// Basic shape check, so old or broken data cannot crash the page
 function isRecipe(r: any): r is Recipe {
   return (
     r &&
@@ -35,7 +36,7 @@ export function loadHomeState(): HomeState | null {
 
     const allRecipes: unknown[] = Array.isArray(data?.recipes) ? data.recipes : [];
     const recipes = allRecipes.filter(isRecipe);
-    // אם נזרק מתכון פגום, המספור משתנה ולכן סימוני השמירה כבר לא אמינים
+    // if a corrupt recipe is dropped the indexes shift, so the saved markers are no longer reliable
     const sameShape = recipes.length === allRecipes.length;
 
     const savedIndexes: number[] =

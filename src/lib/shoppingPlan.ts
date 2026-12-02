@@ -1,14 +1,15 @@
-// "הוסף חסרים" של מתכון: איך מצרכים חסרים נכנסים לרשימת הקניות.
-// לוגיקה טהורה (בלי DB), כדי שאפשר יהיה לבדוק אותה.
+// src/lib/shoppingPlan.ts
+// "Add missing" for a recipe: how missing ingredients enter the shopping list.
+// Pure logic (no DB), so it is easy to test.
 //
-// הכלל, לכל מצרך חסר:
-//  - אין אותו ברשימה (עוד לא נקנה)            -> נוסף כפריט חדש
-//  - יש אותו ברשימה, והוא כבר "עבור" המתכון הזה -> מדלגים (לחיצה שנייה לא מכפילה כמויות)
-//  - יש אותו ברשימה, עבור מתכון אחר / הוספה ידנית -> מאחדים כמויות ורושמים גם את שם המתכון
+// The rule, for each missing ingredient:
+//  - not on the list (not bought yet) -> added as a new item
+//  - on the list and already added "for" this recipe -> skipped (a second click does not double the amounts)
+//  - on the list for another recipe / added manually -> amounts are merged and the recipe name is recorded too
 import { sameName } from "@/lib/pantryCheck";
 import { mergeQuantities } from "@/lib/quantity";
 
-// מפריד בין שמות מתכונים בשדה recipe_title, למשל "פסטה · שקשוקה"
+// Separator between recipe names in the recipe_title field, e.g. "פסטה · שקשוקה"
 export const TITLE_SEP = " · ";
 
 export type OpenShoppingItem = { id: string; name: string; amount: string | null; recipe_title: string | null };
@@ -17,9 +18,9 @@ export type MissingIngredient = { name: string; amount: string };
 export type AddMissingPlan = {
   updates: { id: string; amount: string; recipe_title: string }[];
   inserts: { name: string; amount: string }[];
-  added: number; // נוספו כפריט חדש
-  merged: number; // אוחדו עם פריט קיים
-  skipped: number; // כבר ברשימה עבור המתכון הזה
+  added: number; // added as a new item
+  merged: number; // merged into an existing item
+  skipped: number; // already on the list for this recipe
 };
 
 export function splitTitles(title: string | null): string[] {
@@ -35,7 +36,7 @@ export function planAddMissing(
   recipeTitle: string
 ): AddMissingPlan {
   const title = recipeTitle.trim();
-  // מצב עדכני של כל פריט קיים שנגענו בו, כדי ששני מצרכים דומים באותו מתכון לא ידרסו זה את זה
+  // Current state of every existing item we touched, so two similar ingredients in the same recipe do not overwrite each other
   const touched = new Map<string, { amount: string; titles: string[] }>();
   const inserts: { name: string; amount: string }[] = [];
   let added = 0;
@@ -59,7 +60,7 @@ export function planAddMissing(
       continue;
     }
 
-    // אותו מצרך פעמיים בתוך המתכון עצמו
+    // the same ingredient twice within the recipe itself
     const dup = inserts.find((i) => sameName(i.name, name));
     if (dup) {
       dup.amount = mergeQuantities(dup.amount, amount);

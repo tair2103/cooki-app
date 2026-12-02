@@ -1,5 +1,6 @@
-// ספק המרחבים: טוען את המרחבים וההזמנות של המשתמש/ת המחובר/ת, ושומר איזה מרחב פעיל.
-// activeSpaceId הוא null כשנבחר "האישי שלי", ומזהה (uuid) כשנבחר מרחב משותף.
+// src/lib/spaces.tsx
+// Spaces provider: loads the signed-in user's spaces and invites, and keeps track of the active space.
+// activeSpaceId is null when "personal" is selected, and a uuid when a shared space is selected.
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
@@ -22,7 +23,7 @@ type SpacesContextValue = {
   userId: string;
   spaces: Space[];
   invites: PendingInvite[];
-  activeSpaceId: string | null; // null = אישי
+  activeSpaceId: string | null; // null = personal
   activeSpace: Space | null;
   setActive: (id: string | null) => void;
   refresh: () => Promise<void>;
@@ -46,7 +47,7 @@ export function useSpaces(): SpacesContextValue {
   return ctx;
 }
 
-// תשובה מפונקציית RPC: { ok, reason } או שגיאה
+// Response from an RPC function: { ok, reason } or an error
 function toResult(res: { data: unknown; error: { message: string } | null }): Result {
   if (res.error) return { ok: false, error: mapSpaceError(res.error.message) };
   const d = res.data as { ok?: boolean; reason?: string } | null;
@@ -76,7 +77,7 @@ export function SpacesProvider({ userId, children }: { userId: string; children:
     } catch {
       /* אין אחסון: נשארים באישי */
     }
-    // אם הטעינה נכשלה לא מאפסים בחירה שמורה (שלא תקפוץ לאישי בגלל תקלת רשת)
+    // If loading failed, do not reset the saved choice (so a network glitch does not bounce the user to personal)
     setActiveState((prev) => (sp.error ? prev : resolveActive(saved ?? prev, list)));
     setReady(true);
   }, [userId]);
@@ -208,7 +209,7 @@ export function SpacesProvider({ userId, children }: { userId: string; children:
 
   const activeSpace = useMemo(() => spaces.find((s) => s.id === active) ?? null, [spaces, active]);
 
-  // קובע את היקף הנתונים לפני שהמסכים מוצגים (ראו spaceScope.ts)
+  // Sets the data scope before the screens render (see spaceScope.ts)
   setCurrentSpace(activeSpace ? activeSpace.id : null);
 
   const value: SpacesContextValue = {

@@ -1,4 +1,4 @@
-// הנוסח של תנאי השימוש ומדיניות הפרטיות, והפרטים שצריך למלא. כאן עורכים הכל במקום אחד.
+// src/lib/legal.ts
 
 export const OPERATOR_NAME = "Tair"; // מי מפעילה את השירות
 export const CONTACT_EMAIL = "Tair21301@gmail.com"; // לפניות, בקשות מחיקה וגישה למידע

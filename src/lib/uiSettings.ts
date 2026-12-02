@@ -1,10 +1,11 @@
-// העדפות התצוגה של משתמשת. לוגיקה טהורה: ניקוי ובדיקה של נתון לא מהימן.
+// src/lib/uiSettings.ts
+// Display preferences of a user. Pure logic: cleaning and validating untrusted data.
 
 export type UiSettings = {
-  categoryOrder: string[]; // סדר קטגוריות ברשימת הקניות
-  locationOrder: string[]; // סדר מיקומים במזווה
-  hiddenLocations: string[]; // מיקומי ברירת מחדל שנמחקו
-  collapsedLocations: string[]; // מיקומים שמצומצמים בתצוגה
+  categoryOrder: string[]; // category order in the shopping list
+  locationOrder: string[]; // location order in the pantry
+  hiddenLocations: string[]; // default locations the user deleted
+  collapsedLocations: string[]; // locations collapsed in the view
 };
 
 export const EMPTY_UI: UiSettings = { categoryOrder: [], locationOrder: [], hiddenLocations: [], collapsedLocations: [] };

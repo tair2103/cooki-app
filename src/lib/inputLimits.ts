@@ -1,15 +1,16 @@
-// מגבלות גודל וקלט לנתיבי ה-API. לוגיקה טהורה, כדי שאפשר יהיה לבדוק אותה.
-// הרעיון: לא קוראים גוף בקשה ענק, ולא סומכים על כמות או אורך הנתונים שהדפדפן שולח.
+// src/lib/inputLimits.ts
+// Size and input limits for the API routes. Pure logic, so it is easy to test.
+// The idea: never read a huge request body, and never trust the amount or length of data sent by the browser.
 
-export const MAX_JSON_BODY_BYTES = 200_000; // 200KB: יותר ממספיק למזווה גדול
-export const MAX_IMPORT_JSON_BYTES = 120_000; // טקסט מודבק עד 15,000 תווים בעברית
-export const MAX_ITEMS = 300; // פריטי מזווה שנשלחים ליצירת מתכונים
+export const MAX_JSON_BODY_BYTES = 200_000; // 200KB: more than enough for a large pantry
+export const MAX_IMPORT_JSON_BYTES = 120_000; // pasted text of up to 15,000 Hebrew characters
+export const MAX_ITEMS = 300; // pantry items sent for recipe generation
 export const MAX_ITEM_NAME = 60;
 export const MAX_ITEM_QUANTITY = 40;
 
 export type SizeProblem = { status: number; error: string };
 
-// בודק את הכותרת Content-Length לפני שקוראים את הגוף. בלי כותרת תקינה: נדחה (לא ניתן לדעת כמה יגיע).
+// Checks the Content-Length header before reading the body. Without a valid header the request is rejected (we cannot know how much will arrive).
 export function checkBodySize(contentLength: string | null, maxBytes: number): SizeProblem | null {
   if (contentLength === null || !/^\d{1,12}$/.test(contentLength.trim())) {
     return { status: 411, error: "הבקשה לא תקינה (חסר גודל)." };
@@ -22,8 +23,8 @@ export function checkBodySize(contentLength: string | null, maxBytes: number): S
 
 export type PantryInput = { item_name: string; quantity: string };
 
-// מקבל נתון לא מהימן ומחזיר רשימה נקייה: לכל היותר MAX_ITEMS פריטים, שמות וכמויות קצרים.
-// null אם זה לא מערך בכלל.
+// Takes untrusted data and returns a clean list: at most MAX_ITEMS items, with short names and quantities.
+// null if it is not an array at all.
 export function sanitizePantryItems(raw: unknown): PantryInput[] | null {
   if (!Array.isArray(raw)) return null;
   const out: PantryInput[] = [];
