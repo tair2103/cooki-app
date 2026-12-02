@@ -1,5 +1,5 @@
-// src/app/import/page.tsx  ->  הכתובת: /import
-// ייבוא מתכון מקישור, מטקסט או מסרטון: מזינים, רואים תצוגה מקדימה שאפשר לתקן, ורק אז שומרים לספר.
+// src/app/import/page.tsx  ->  URL: /import
+// Import a recipe from a link, text or video: enter it, review an editable preview, and only then save to the book.
 "use client";
 
 import { useEffect, useState } from "react";
@@ -26,7 +26,7 @@ const METHOD_NOTE: Record<string, string> = {
   mock: "מצב דוגמה (USE_MOCK): זה מתכון קבוע ולא מה שהזנת.",
 };
 
-// אתרים שלא ניתן לקרוא מהם סרטון לפי קישור. מפנים אותם להעלאת הסרטון.
+// Sites whose videos cannot be read from a link. These are redirected to the file-upload option.
 const SOCIAL_HOSTS = ["tiktok.com", "instagram.com", "facebook.com", "fb.watch", "fb.com", "vm.tiktok.com"];
 function isSocialLink(raw: string): boolean {
   try {
@@ -44,7 +44,7 @@ export default function ImportRecipe() {
   const [source, setSource] = useState<Source>("url");
   const [url, setUrl] = useState("");
   const [text, setText] = useState("");
-  // לשונית סרטון: קובץ או קישור ליוטיוב, תיאור אופציונלי, וקישור מקור (לשמירה בלבד)
+  // Video tab: a file or a YouTube link, an optional description, and a source link (stored only, not analyzed)
   const [file, setFile] = useState<File | null>(null);
   const [youtube, setYoutube] = useState("");
   const [description, setDescription] = useState("");
@@ -65,7 +65,7 @@ export default function ImportRecipe() {
   const [folders, setFolders] = useState<Folder[]>([]);
   const [folderId, setFolderId] = useState("");
 
-  // המזווה (לסימון "בבית / חסר") והתיקיות (לבחירה בשמירה). אם משהו נכשל, פשוט לא מציגים אותו.
+  // The pantry (to mark "have / missing") and the folders (to choose from when saving). If either fails to load, it is simply not shown.
   useEffect(() => {
     (async () => {
       const pan = await inScope(supabase.from("pantry_items").select("item_name"));
@@ -75,8 +75,8 @@ export default function ImportRecipe() {
     })();
   }, []);
 
-  // /import?url=... ו-/import?text=... ממלאים את השדות (בשביל שיתוף, בהמשך). לא מריצים ייבוא אוטומטית:
-  // ייבוא עולה מכסת AI, ולכן קישור לא אמור להפעיל אותו בלי שהמשתמשת לוחצת.
+  // /import?url=... and /import?text=... prefill the fields (for sharing, later). Import is not run automatically:
+  // an import uses AI quota, so a link must not trigger it without the user clicking.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const qUrl = (params.get("url") ?? "").trim().slice(0, 2000);
@@ -127,7 +127,7 @@ export default function ImportRecipe() {
     setError("");
     setSavedMsg("");
 
-    // קישור לרשת חברתית בלשונית הקישור: מפנים ללשונית הסרטון במקום לנסות לקרוא דף שאי אפשר לקרוא
+    // Social-network link in the link tab: redirect to the video tab instead of trying to read a page that cannot be read
     if (source === "url" && isSocialLink(url)) {
       setSource("video");
       setOriginalLink(url.trim());
@@ -147,7 +147,7 @@ export default function ImportRecipe() {
     try {
       let init: RequestInit;
       if (source === "video") {
-        // קובץ דורש FormData (לא JSON). את ה-Content-Type הדפדפן קובע לבד.
+        // A file requires FormData (not JSON). The browser sets the Content-Type itself.
         const form = new FormData();
         if (file) form.append("file", file);
         else form.append("youtube", youtube.trim());
@@ -158,7 +158,7 @@ export default function ImportRecipe() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(source === "url" ? { url: url.trim() } : { text: text.trim() }),
-          signal: AbortSignal.timeout(90000), // כמה מודלים ברצף יכולים לקחת זמן
+          signal: AbortSignal.timeout(90000), // several models in a row can take a while
         };
       }
 
@@ -168,7 +168,7 @@ export default function ImportRecipe() {
       if (data.recipe) {
         setDraft(data.recipe as Recipe);
         setNotes(Array.isArray(data.notes) ? data.notes : []);
-        // קישור מקור: מה שהמשתמשת הזינה (אם זה http/https), אחרת מה שהשרת זיהה
+        // Source link: what the user entered (if it is http/https), otherwise what the server detected
         setSourceUrl(source === "video" && originalLink.trim() && isHttpUrl(originalLink) ? originalLink.trim() : data.source ?? null);
         setMethod(data.method ?? "");
       } else {
@@ -202,7 +202,7 @@ export default function ImportRecipe() {
         cuisine: draft.cuisine.trim(),
         difficulty: draft.difficulty,
         prep_minutes: draft.prep_minutes,
-        // have נשמר לפי המזווה של עכשיו. ספר המתכונים בודק מחדש בכל טעינה.
+        // `have` is saved according to the current pantry. The recipe book re-checks it on every load.
         ingredients: ingredients.map((i) => ({ name: i.name.trim(), amount: i.amount.trim(), have: haveIngredient(i.name, pantry, basics) })),
         steps,
         folder_id: folderId || null,
@@ -270,7 +270,7 @@ export default function ImportRecipe() {
 
       {source === "video" && (
         <div>
-          {/* אזור בחירת קובץ: כל המסגרת לחיצה, ואפשר גם לגרור לתוכה קובץ */}
+          {/* File picker area: the whole frame is clickable, and a file can also be dragged into it */}
           <label
             onDragOver={(e) => {
               e.preventDefault();
@@ -296,13 +296,13 @@ export default function ImportRecipe() {
               textAlign: "center",
             }}
           >
-            {/* השדה עצמו מוסתר ויזואלית אבל נשאר נגיש למקלדת וקוראי מסך */}
+            {/* The input itself is visually hidden but stays accessible to keyboards and screen readers */}
             <input
               type="file"
               accept="video/*"
               onChange={(e) => {
                 onPickFile(e.target.files?.[0] ?? null);
-                e.target.value = ""; // כך אפשר לבחור שוב את אותו קובץ אחרי שהוסר
+                e.target.value = ""; // so the same file can be picked again after it was removed
               }}
               aria-label="בחירת קובץ סרטון"
               style={{ position: "absolute", width: 1, height: 1, opacity: 0, overflow: "hidden" }}
@@ -383,7 +383,7 @@ export default function ImportRecipe() {
             {METHOD_NOTE[method] ?? ""} זו תצוגה מקדימה, עוד לא נשמר כלום.
           </p>
 
-          {/* הבדלים או אי-ודאויות שה-AI מצא בין הסרטון לתיאור */}
+          {/* Differences or uncertainties the AI found between the video and the description */}
           {notes.length > 0 && (
             <div style={{ margin: "0 0 1rem", padding: "0.8rem 1rem", backgroundColor: "#fffbeb", border: "1px solid #fde68a", borderRadius: "8px" }}>
               <strong style={{ color: "#92400e" }}>⚠️ כדאי לבדוק:</strong>
