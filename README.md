@@ -12,10 +12,11 @@ Built as a portfolio project (not a commercial product).
 - **Shopping list**: add missing ingredients from a recipe, check items off, check a whole category, finish shopping (moves bought items to the pantry).
 - **Shared spaces**: share a pantry, shopping list and recipe book with other people (for example a partner or a family dinner). Invites are by email, with manager and member roles, and content can be copied between the personal space and shared spaces.
 - **Accounts**: invite-only sign-up, "stay signed in" option, self-service account deletion.
+- **Installable**: works as a PWA (Add to Home Screen on iPhone, Install app on Android and desktop).
 
 ## Tech stack
 
-- Next.js (App Router), TypeScript, Tailwind CSS
+- Next.js (App Router), React, TypeScript, Tailwind CSS
 - Supabase: Postgres, Auth and Row Level Security
 - Google Gemini through `@google/genai`
 - Hosting: Vercel (Hobby plan)
