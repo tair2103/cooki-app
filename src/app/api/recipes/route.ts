@@ -11,7 +11,7 @@ import { anyRecipeHasForeignScript } from "@/lib/languageCheck";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
-// לפי סדר עדיפות. המכסה נספרת לכל מודל בנפרד, אז אם אחד נגמר עוברים לבא.
+// In priority order. The quota is counted per model, so when one runs out we move to the next.
 const MODELS = [
   "gemini-3.8-flash",
   "gemini-3.5-flash",
@@ -19,15 +19,15 @@ const MODELS = [
   "gemini-2.5-flash",
 ];
 const ATTEMPT_TIMEOUT_MS = 15000;
-// ניסיון אחד לכל מודל: מודל שעמוס עכשיו בדרך כלל יהיה עמוס גם שנייה אחר כך,
-// ועדיף לעבור ישר למודל הבא. אפשר להעלות ל-2 אם נראה שזה משתלם.
+// One attempt per model: a model that is overloaded now will usually be overloaded a second later too,
+// so it is better to move straight to the next model. Can be raised to 2 if that seems worthwhile.
 const ATTEMPTS_PER_MODEL = 1;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-// ---- מצב Mock: מתכונים קבועים בלי לפנות ל-Gemini (לא צורך מכסה) ----
-// מפעילים ע"י USE_MOCK=true בקובץ .env.local (ואז מפעילים מחדש את npm run dev)
-// שימי לב: ה-Mock לא מתחשב בפילטרים, הוא תמיד מחזיר אותם שני מתכונים.
+// ---- Mock mode: fixed recipes with no Gemini call (uses no quota) ----
+// Enabled with USE_MOCK=true in .env.local (then restart npm run dev)
+// Note: the mock ignores the filters and always returns the same two recipes.
 const MOCK_RECIPES: Recipe[] = [
   {
     title: "שקשוקה קלאסית (דוגמה)",
@@ -68,7 +68,7 @@ const MOCK_RECIPES: Recipe[] = [
   },
 ];
 
-// ---- הגדרת המבנה שאנחנו דורשים מ-Gemini ----
+// ---- Definition of the structure we require from Gemini ----
 const RECIPES_SCHEMA = {
   type: Type.ARRAY,
   items: {
@@ -107,8 +107,8 @@ const RECIPES_SCHEMA = {
   },
 };
 
-// הופך את הפילטרים לשורות הנחיה בעברית לפרומפט.
-// רק פילטרים שהוגדרו (לא "לא משנה") נכנסים.
+// Turns the filters into Hebrew instruction lines for the prompt.
+// Only filters that were set (not "doesn't matter") are included.
 function buildFilterLines(f: Filters): string[] {
   const lines: string[] = [];
 
@@ -190,23 +190,23 @@ async function tryModel(model: string, prompt: string) {
 }
 
 export async function POST(request: Request) {
-  // מחזיר את המכסה אם הפעולה נכשלה בגלל ה-AI. מוגדר אחרי שהמכסה נוצלה.
+  // Refunds the quota if the action failed because of the AI. Assigned after the quota was used.
   let refund: (() => Promise<void>) | null = null;
   try {
-    // קודם כל: משתמשת מחוברת. בלי זה לא קוראים אפילו את גוף הבקשה.
+    // First of all: a signed-in user. Without it we do not even read the request body.
     const auth = await authenticate(request);
     if (!auth.ok) return auth.response;
 
-    // גודל הבקשה נבדק לפני שקוראים אותה
+    // The request size is checked before reading it
     const tooBig = checkBodySize(request.headers.get("content-length"), MAX_JSON_BODY_BYTES);
     if (tooBig) return NextResponse.json({ error: tooBig.error }, { status: tooBig.status });
 
     const body = await request.json();
-    // רשימת המזווה מנוקה ומוגבלת (מספר פריטים, אורך שם וכמות)
+    // The pantry list is cleaned and limited (item count, name length and quantity length)
     const items = sanitizePantryItems(body?.items);
-    // בודקים שהפילטרים שהגיעו מהדפדפן באמת מהרשימה המותרת
+    // Verify that the filters sent by the browser really come from the allowed list
     const filters = normalizeFilters(body?.filters);
-    // מוצרי הבסיס של המשתמשת. נתון לא תקין או חסר: ברירת מחדל. רשימה ריקה היא תקינה.
+    // The user's basic ingredients. Invalid or missing data: use the default. An empty list is valid.
     const basics = normalizeBasics(body?.basics) ?? DEFAULT_BASICS;
 
     if (!items || items.length === 0) {
@@ -216,12 +216,12 @@ export async function POST(request: Request) {
       );
     }
 
-    // שמות המצרכים האמיתיים במזווה, לבדיקת המתכונים
+    // The real ingredient names in the pantry, used to check the recipes
     const pantryNames: string[] = items.map((i: any) => String(i?.item_name ?? ""));
 
     if (process.env.USE_MOCK === "true") {
       console.log("USE_MOCK פעיל: מחזיר מתכוני דוגמה. הפילטרים שהתקבלו:", filters);
-      // גם מתכוני הדוגמה עוברים את הבדיקה, כדי שאפשר יהיה לראות את האזהרות בלי לצרוך מכסה
+      // The sample recipes go through the check too, so the warnings can be seen without using up quota
       return NextResponse.json({
         recipes: verifyRecipes(MOCK_RECIPES, pantryNames, filters.ingredientsMode, basics),
       });
@@ -232,7 +232,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "חסר מפתח AI בשרת." }, { status: 500 });
     }
 
-    // מכסה יומית: נבדקת רק כשבאמת פונים ל-AI (לא במצב דוגמה)
+    // Daily quota: checked only when we really call the AI (not in mock mode)
     const quota = await enforceQuota(auth.supabase, "ai");
     if (!quota.ok) return quota.response;
     refund = () => refundQuota(auth.supabase, quota.reservation);
@@ -276,7 +276,7 @@ ${filterLines}
           if (response.text) {
             const recipes = parseRecipes(response.text);
             if (recipes && anyRecipeHasForeignScript(recipes)) {
-              // החלקה לשפה אחרת באמצע הטקסט: לא מציגים, מנסים שוב
+              // Slipped into another language mid-text: do not show it, try again
               sawWrongLanguage = true;
               console.error(`${model}: נמצאו תווים בשפה אחרת בתשובה (ניסיון ${attempt}), מנסים שוב`);
               continue;
@@ -285,7 +285,7 @@ ${filterLines}
               console.log(
                 `OK: ${model} (ניסיון ${attempt}), ${recipes.length} מתכונים, סה"כ ${Date.now() - requestStartedAt}ms`
               );
-              // לא סומכים על ה-have של המודל: בודקים מול המזווה האמיתי
+              // We do not trust the model's "have" flag: we check against the real pantry
               const checked = verifyRecipes(recipes, pantryNames, filters.ingredientsMode, basics);
               return NextResponse.json({ recipes: checked });
             }
@@ -326,7 +326,7 @@ ${filterLines}
       }
     }
 
-    // מכאן והלאה כל מסלול הוא כשל, ולכן מחזירים את המכסה
+    // From here on every path is a failure, so the quota is refunded
     await refund();
 
     if (sawQuota && !sawOverload) {
